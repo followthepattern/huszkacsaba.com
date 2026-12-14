@@ -1,0 +1,22 @@
+{
+  "name": "voidstrike",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs --serve",
+    "test": "node --test tests/*.test.mjs",
+    "check:browser": "node tests/browser.mjs",
+    "check:round": "node tests/round.mjs",
+    "check:audio": "node tests/audio.mjs"
+  },
+  "dependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0"
+  }
+}
