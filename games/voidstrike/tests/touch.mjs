@@ -38,9 +38,30 @@ export async function checkTouch(page) {
   };
   const neutral = await tick();
   assert.equal(neutral.scale, 1);
-  assert.equal(await page.locator('#shoot, #scope').count(), 0);
-  const left = await center(1, '#stick');
+  assert.equal(await page.locator('#stick, #shoot, #scope').count(), 0);
+  assert.equal(await page.locator('#touch .guide').count(), 2);
+  // Both circles are decoration. Each gesture starts under the finger.
+  const atRest = await center(1, '#moveGuide');
+  const left = { id: 1, x: 288, y: 180 };
   const right = { id: 2, x: 595, y: 145 };
+  const follows = async (selector, finger) => {
+    const dot = await center(finger.id, selector + ' i');
+    assert.ok(Math.hypot(dot.x - finger.x, dot.y - finger.y) < 1, selector + ' tracks the thumb');
+  };
+  assert.ok(Math.abs(left.x - atRest.x) > 100);
+  await touch('touchStart', left);
+  assert.deepEqual(await tick(), neutral);
+  await follows('#moveGuide', left);
+  await touch('touchMove', { ...left, x: left.x - 2 });
+  const nudge = await tick();
+  assert.ok(nudge.x < 0 && nudge.y === 0 && !nudge.fire);
+  await touch('touchMove', { ...left, x: 50 });
+  assert.equal((await tick()).x, -1);
+  await touch('touchMove', { ...left, x: 76 });
+  assert.ok((await tick()).x > 0);
+  await touch('touchEnd');
+  assert.deepEqual(await tick(), neutral);
+  assert.deepEqual(await center(1, '#moveGuide'), atRest);
   const forward = { ...left, y: left.y - 46 };
   const upRight = { ...right, x: right.x + 82, y: right.y - 36 };
   // Look and move at once. A stationary thumb should never keep turning.
@@ -49,6 +70,8 @@ export async function checkTouch(page) {
   const first = await tick();
   assert.ok(first.y > 0.99 && first.yaw < 0 && first.pitch > 0 && !first.fire && !first.zoom);
   assert.deepEqual(await tick(), first);
+  await follows('#moveGuide', forward);
+  await follows('#aimGuide', upRight);
   await touch('touchMove', forward, right);
   await touch('touchEnd', right);
   const release = await tick();
@@ -83,9 +106,12 @@ export async function checkTouch(page) {
   await touch('touchMove', right);
   await touch('touchEnd');
   assert.deepEqual(await tick(), still);
-  // Pinches and cancellations must leave aim, fire and page zoom unchanged.
+  // Independent thumbs keep control, even if the distance between them changes.
   await touch('touchStart', { id: 3, x: 398, y: 180 }, { id: 4, x: 440, y: 180 });
   await touch('touchMove', { id: 3, x: 220, y: 150 }, { id: 4, x: 610, y: 210 });
+  const spread = await tick();
+  assert.ok(spread.x < 0 && spread.yaw < still.yaw && !spread.fire && !spread.zoom && spread.scale === 1);
+  await touch('touchMove', { id: 3, x: 398, y: 180 }, { id: 4, x: 440, y: 180 });
   await touch('touchEnd');
   assert.deepEqual(await tick(), still);
   await touch('touchStart', right, { ...right, id: 5, x: 720 });
@@ -112,5 +138,7 @@ export async function checkTouch(page) {
   assert.deepEqual(await tick(), { ...across, fire: true });
   await page.setViewportSize({ width: 844, height: 390 });
   await session.detach();
-  console.log('Right-half tap, direct drag, simultaneous movement, cancellation and zoom prevention passed');
+  console.log(
+    'First drag, tracking circles, simultaneous movement, tap fire, cancellation and zoom prevention passed'
+  );
 }

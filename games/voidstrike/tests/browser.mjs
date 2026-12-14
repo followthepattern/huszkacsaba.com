@@ -179,6 +179,15 @@ try {
   await mobile.waitForTimeout(140);
   await snap('touch', mobile);
   assert.equal(await mobile.locator('#shoot, #scope').count(), 0);
+  const session = await mobile.context().newCDPSession(mobile);
+  const gesture = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await gesture('touchStart', { id: 1, x: 151, y: 294 }, { id: 2, x: 661, y: 247 });
+  await gesture('touchMove', { id: 1, x: 151, y: 256 }, { id: 2, x: 696, y: 256 });
+  assert.equal(await mobile.locator('.guide.held').count(), 2);
+  await snap('touch-drag', mobile);
+  await gesture('touchEnd');
+  assert.equal(await mobile.locator('.guide.held').count(), 0);
+  await session.detach();
   await mobile.setViewportSize({ width: 390, height: 844 });
   await snap('touch-portrait', mobile);
   await mobile.setViewportSize({ width: 844, height: 390 });

@@ -21,7 +21,7 @@ Finishing a bot with a body hit triggers a cyan shockwave and a low confirmation
 | Pause | Esc or P |
 | Skip flyover | Click or press a movement key |
 
-On a phone, drag the cyan left stick to move. Drag anywhere on the right half of the screen to look around. The camera stops when your finger stops. Tap the right half to fire once at the crosshair. You can move with the left stick while aiming or firing. Tap the double arrows to jump or hold them to keep hopping.
+On a phone, drag anywhere on the left half to move. Hold the drag to keep running and lift to stop. Drag on the right half to look around or tap it to fire at the crosshair. You can use both thumbs at once. The two circles show where your fingers are, and you can start a gesture outside them. Tap the double arrows to jump or hold them to keep hopping.
 
 Mobile starts at 86° and desktop at 100°. You can change this in Settings. Touch gestures never change the field of view.
 

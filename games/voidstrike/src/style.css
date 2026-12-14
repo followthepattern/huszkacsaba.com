@@ -699,19 +699,18 @@ th:first-child {
   display: none;
 }
 #touch {
-  --diameter: clamp(100px, 30vmin, 152px);
+  --diameter: clamp(84px, 25vmin, 124px);
   --bottom: max(clamp(70px, 16dvh, 122px), calc(60px + env(safe-area-inset-bottom)));
   --left-edge: max(5.5vw, calc(env(safe-area-inset-left) + 10px));
-  --aux-offset: calc(var(--diameter) * 0.87);
+  --right-edge: max(5.5vw, calc(env(safe-area-inset-right) + 10px));
+  --aux-offset: clamp(87px, 26.1vmin, 132px);
 }
-#touch button,
-.pad {
+#touch button {
   position: absolute;
   pointer-events: auto;
   touch-action: none;
 }
-#touch button > *,
-.pad > * {
+#touch button > * {
   pointer-events: none;
 }
 #tpause {
@@ -719,55 +718,42 @@ th:first-child {
   top: max(12px, env(safe-area-inset-top));
   width: 42px;
 }
-.pad,
-.knob,
+.guide,
+.guide i,
 .aux {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
   border-radius: 50%;
 }
-.pad {
-  --accent: var(--cyan);
+.guide {
+  pointer-events: none;
+  position: absolute;
   width: var(--diameter);
   bottom: var(--bottom);
-  background: radial-gradient(circle, #07112433 37%, #07112491 71%);
-  border: 1.5px solid #d5faff80;
-  box-shadow:
-    inset 0 0 0 4px #0b142844,
-    0 2px 6px #03061b44;
-  color: var(--accent);
+  border: 1.5px solid #def7ff80;
+  background: #05102626;
+  box-shadow: 0 1px 5px #020b1a33;
 }
-.pad::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border: 3px solid;
-  border-radius: inherit;
-  opacity: 0.84;
-  mask: repeating-conic-gradient(from -10deg, black 0 20deg, transparent 20deg 90deg);
-}
-#stick {
+#moveGuide {
   left: var(--left-edge);
 }
-.knob {
-  width: 43%;
-  border: 1.5px solid var(--accent);
-  background: #0c1932bf;
-  box-shadow: 0 2px 8px #03061b60;
+#aimGuide {
+  right: var(--right-edge);
 }
-.knob svg {
-  width: 55%;
-  height: 55%;
-  stroke-linecap: round;
+.guide i {
+  width: 31%;
+  border: 1px solid #d5faff9c;
+  background: #bbf1ff36;
 }
-.pad.held {
-  border-color: var(--accent);
+#touch .guide.held {
+  inset: 0 auto auto 0;
+  border-color: #b7f9ffbc;
 }
-.pad.held .knob {
-  background: var(--accent);
-  box-shadow: 0 0 14px -2px var(--accent);
-  color: #09152b;
+.guide.held i {
+  border-color: #e1fcff;
+  background: #49f6ff99;
+  box-shadow: 0 0 10px #49f6ff59;
 }
 .aux {
   width: clamp(46px, 12vmin, 60px);

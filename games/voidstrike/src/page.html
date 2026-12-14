@@ -176,13 +176,8 @@
         <button id="tpause" class="tool" aria-label="Pause">
           <svg><use href="#pauseicon" /></svg>
         </button>
-        <div id="stick" class="pad" role="group" aria-label="Move with left stick">
-          <div class="knob">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
-            </svg>
-          </div>
-        </div>
+        <div id="moveGuide" class="guide" aria-hidden="true"><i></i></div>
+        <div id="aimGuide" class="guide" aria-hidden="true"><i></i></div>
         <button id="leap" class="aux" aria-label="Jump">
           <svg><use href="#jump" /></svg>
         </button>
@@ -230,7 +225,7 @@
           </p>
         </div>
         <div id="touchHelp">
-          <p>Move<span>Drag left stick</span></p>
+          <p>Move<span>Drag on left half</span></p>
           <p>Aim<span>Drag on right half</span></p>
           <p>Fire laser<span>Tap on right half</span></p>
           <p>Jump<span>Tap double arrows</span></p>
