@@ -164,6 +164,25 @@ input {
   align-items: center;
   gap: 25px;
 }
+.game-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--glass);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.game-link svg,
+.game-link:hover {
+  color: var(--accent);
+}
+.game-link:hover {
+  border-color: var(--accent);
+}
 .study-label {
   font-size: 11px;
   color: #5e6f88;
@@ -776,7 +795,6 @@ kbd {
     top: 20px;
     left: 22px;
     right: 18px;
-    align-items: flex-start;
   }
   .identity {
     gap: 12px;
@@ -799,9 +817,6 @@ kbd {
   }
   .room-nav button {
     font-size: 10px;
-  }
-  .top-actions {
-    padding-top: 5px;
   }
   .map-wrap {
     top: 139px;
@@ -1198,6 +1213,11 @@ kbd {
   .top-actions {
     gap: 6px;
     flex-shrink: 0;
+  }
+  .game-link {
+    gap: 6px;
+    padding: 9px;
+    font-size: 11px;
   }
   .contact-link {
     max-width: 132px;

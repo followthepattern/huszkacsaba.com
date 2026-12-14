@@ -18,6 +18,7 @@ import {
   Check,
   ChevronDown,
   Footprints,
+  Gamepad2,
   Info,
   Map,
   Maximize,
@@ -433,6 +434,10 @@ export default function Museum() {
           ))}
         </nav>
         <div className="top-actions">
+          <a className="game-link" href="https://playvoidstrike.vercel.app/">
+            <Gamepad2 size={17} strokeWidth={1.7} aria-hidden="true" />
+            Play Voidstrike
+          </a>
           <button
             className="icon-button"
             onClick={() => openPanel("info")}
