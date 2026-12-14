@@ -21,7 +21,8 @@ export function controls(game, settings) {
     },
     () => {
       tapJump = 0.12;
-    }
+    },
+    (dx, dy) => turn(dx, dy, 2.1)
   );
   function reset() {
     keys.clear();
@@ -32,11 +33,11 @@ export function controls(game, settings) {
     input.fire = input.jump = input.zoom = false;
     show('hint', false);
   }
-  function turn(dx, dy) {
+  function turn(dx, dy, scale = 1) {
     if (!game.playing()) return;
     const p = game.match.me;
     if (p.dead) return;
-    const speed = 0.00032 * settings.sens * (input.zoom ? 0.55 : 1);
+    const speed = 0.00032 * settings.sens * scale * (input.zoom ? 0.55 : 1);
     p.yaw -= dx * speed;
     p.pitch = clamp(p.pitch - dy * speed * (settings.invert ? -1 : 1), -1.54, 1.54);
     game.view.sway = clamp(game.view.sway + dx * 0.00032, -0.033, 0.033);
@@ -123,12 +124,6 @@ export function controls(game, settings) {
     if (e.button === 2) zoom = false;
     if (!e.buttons) drag = false;
   });
-  canvas.addEventListener('pointerdown', (e) => {
-    if (!game.running() || e.pointerType === 'mouse') return;
-    e.preventDefault();
-    // A touch on the arena can skip the flyover, but never aims or fires.
-    if (!game.playing()) game.skip();
-  });
   return {
     capture,
     reset,
@@ -140,15 +135,10 @@ export function controls(game, settings) {
       input.y = axis('KeyW', 'KeyS') + pad.y;
       input.jump = keys.has('Space') || pad.jump || tapJump > 0;
       input.fire = keys.has('KeyF') || down || tapShot > 0;
-      input.zoom = zoom || pad.zoom;
+      input.zoom = zoom;
       tapJump = game.match.me.ground ? 0 : Math.max(0, tapJump - dt);
       tapShot = game.match.me.cool > 0 ? Math.max(0, tapShot - dt) : 0;
-      // Integrate the right stick at the fixed simulation rate, even if the
-      // thumb is stationary at the rim or the render frame rate changes.
-      turn(
-        (axis('ArrowRight', 'ArrowLeft') * 810 + pad.yaw * 1720) * dt,
-        (axis('ArrowDown', 'ArrowUp') * 620 + pad.pitch * 1120) * dt
-      );
+      turn(axis('ArrowRight', 'ArrowLeft') * dt * 810, axis('ArrowDown', 'ArrowUp') * dt * 620);
       return input;
     },
   };

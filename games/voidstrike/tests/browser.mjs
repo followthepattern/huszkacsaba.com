@@ -1,4 +1,4 @@
-import { checkSticks } from './touch.mjs';
+import { checkTouch } from './touch.mjs';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -162,7 +162,7 @@ try {
     hasTouch: true,
   });
   observe(mobile);
-  await checkSticks(mobile);
+  await checkTouch(mobile);
   await mobile.goto(url);
   assert.equal(await mobile.inputValue('#fov'), '86');
   await snap('landscape', mobile);
@@ -172,22 +172,20 @@ try {
   await mobile.tap('#begin');
   await mobile.tap('#world');
   await mobile.waitForSelector('#hud');
-  await mobile.tap('#shoot');
+  await mobile.touchscreen.tap(675, 195);
   await mobile.waitForSelector('#notice.critical');
   assert.equal(await mobile.innerText('#myPoints'), '1');
   await mobile.tap('#leap');
   await mobile.waitForTimeout(140);
   await snap('touch', mobile);
-  await mobile.tap('#scope');
-  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'true');
+  assert.equal(await mobile.locator('#shoot, #scope').count(), 0);
   await mobile.setViewportSize({ width: 390, height: 844 });
-  await mobile.waitForSelector('#scope[aria-pressed="false"]');
   await snap('touch-portrait', mobile);
   await mobile.setViewportSize({ width: 844, height: 390 });
-  await mobile.tap('#scope');
-  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'true');
+  await mobile.touchscreen.tap(740, 233);
+  await mobile.touchscreen.tap(740, 233);
+  assert.equal(await mobile.evaluate(() => visualViewport.scale), 1);
   await mobile.tap('#tpause');
-  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'false');
   await mobile.waitForSelector('#pause', { state: 'visible' });
   await mobile.tap('#pause .controls');
   await snap('help', mobile);

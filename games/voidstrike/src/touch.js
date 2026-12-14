@@ -1,13 +1,59 @@
-// Each control owns one pointer until it is released or cancelled. A pointer
-// that starts outside the controls can never enter a stick mid-gesture.
 import { $ } from './hud.js';
 
-const TAP_SLOP = 8;
 const TAP_MS = 280;
+const TAP_SLOP = 6;
 
-export function touchControls(game, fire, jump) {
-  const pad = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, zoom: false };
+export function touchControls(game, fire, jump, turn) {
+  const pad = { x: 0, y: 0, jump: false };
   const cancel = [];
+  const canvas = $('world');
+
+  // Only touches that start on the right half of the arena can aim or fire.
+  // The left stick and jump button own their own pointers, independent of aim.
+  const fingers = new Set();
+  let aim = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || !game.running()) return;
+    e.preventDefault();
+    if (!game.playing()) {
+      game.skip();
+      return;
+    }
+    if (game.match.me.dead) return;
+    canvas.setPointerCapture(e.pointerId);
+    fingers.add(e.pointerId);
+    // Two fingers on the arena are a browser gesture, never a shot.
+    if (fingers.size > 1) {
+      aim = null;
+      return;
+    }
+    if (e.clientX < innerWidth / 2) return;
+    aim = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, dragged: false };
+  });
+  function look(e) {
+    if (aim?.id !== e.pointerId) return;
+    const dx = e.clientX - aim.x,
+      dy = e.clientY - aim.y;
+    // Allow a little tap jitter. Once a drag starts, follow every pixel,
+    // including the final movement on release and reversals past the start.
+    if (!aim.dragged && Math.hypot(dx, dy) <= TAP_SLOP) return;
+    aim.dragged = true;
+    aim.x = e.clientX;
+    aim.y = e.clientY;
+    turn(dx, dy);
+  }
+  function forget(e) {
+    fingers.delete(e.pointerId);
+    if (aim?.id === e.pointerId) aim = null;
+  }
+  canvas.addEventListener('pointermove', look);
+  canvas.addEventListener('pointerup', (e) => {
+    look(e);
+    if (aim?.id === e.pointerId && !aim.dragged && e.timeStamp - aim.time <= TAP_MS && game.playing()) fire();
+    forget(e);
+  });
+  canvas.addEventListener('pointercancel', forget);
+  canvas.addEventListener('lostpointercapture', forget);
 
   function bind(id, { start, move, end, tap }) {
     const el = $(id);
@@ -32,7 +78,7 @@ export function touchControls(game, fire, jump) {
     function track(e) {
       const dx = e.clientX - press.x,
         dy = e.clientY - press.y;
-      if (Math.hypot(dx, dy) > TAP_SLOP) press.dragged = true;
+      if (Math.hypot(dx, dy) > 8) press.dragged = true;
       move?.(dx, dy);
     }
     el.onpointermove = (e) => {
@@ -48,54 +94,41 @@ export function touchControls(game, fire, jump) {
     el.onlostpointercapture = el.onpointercancel = (e) => {
       if (press?.pointer === e.pointerId) clear();
     };
-    // Keyboard and assistive activation have no preceding pointer gesture.
     if (tap)
       el.onclick = (e) => {
         if (e.detail === 0 && game.playing()) tap();
       };
   }
 
-  function stick(id, aiming) {
-    const el = $(id),
-      knob = el.firstElementChild;
-    let radius, offsetX, offsetY;
-    function update(dx, dy) {
-      const x = dx + offsetX,
-        y = dy + offsetY;
-      const distance = Math.hypot(x, y);
-      const max = Math.max(distance, radius);
-      const dead = aiming ? TAP_SLOP : radius * 0.1;
-      const amount = Math.max(0, Math.min(1, (distance - dead) / (radius - dead)));
-      const scale = (aiming ? amount ** 1.65 : amount) / (distance || 1);
-      if (aiming) {
-        pad.yaw = x * scale;
-        pad.pitch = y * scale;
-      } else {
-        pad.x = x * scale;
-        pad.y = -y * scale;
-      }
-      knob.style.transform = 'translate(' + (x / max) * radius + 'px,' + (y / max) * radius + 'px)';
-    }
-    bind(id, {
-      start({ x, y }) {
-        const rect = el.getBoundingClientRect();
-        radius = rect.width * 0.31;
-        // The right thumb can tap anywhere on the stick without nudging aim.
-        offsetX = aiming ? 0 : x - rect.left - rect.width / 2;
-        offsetY = aiming ? 0 : y - rect.top - rect.height / 2;
-        update(0, 0);
-      },
-      move: update,
-      end() {
-        if (aiming) pad.yaw = pad.pitch = 0;
-        else pad.x = pad.y = 0;
-        knob.style.transform = '';
-      },
-      tap: aiming ? fire : null,
-    });
+  const stick = $('stick'),
+    knob = stick.firstElementChild;
+  let radius, offsetX, offsetY;
+  function steer(dx, dy) {
+    const x = dx + offsetX,
+      y = dy + offsetY;
+    const distance = Math.hypot(x, y);
+    const max = Math.max(distance, radius);
+    const dead = radius * 0.1;
+    const amount = Math.max(0, Math.min(1, (distance - dead) / (radius - dead)));
+    const scale = amount / (distance || 1);
+    pad.x = x * scale;
+    pad.y = -y * scale;
+    knob.style.transform = 'translate(' + (x / max) * radius + 'px,' + (y / max) * radius + 'px)';
   }
-  stick('stick', false);
-  stick('shoot', true);
+  bind('stick', {
+    start({ x, y }) {
+      const rect = stick.getBoundingClientRect();
+      radius = rect.width * 0.31;
+      offsetX = x - rect.left - rect.width / 2;
+      offsetY = y - rect.top - rect.height / 2;
+      steer(0, 0);
+    },
+    move: steer,
+    end() {
+      pad.x = pad.y = 0;
+      knob.style.transform = '';
+    },
+  });
   bind('leap', {
     start() {
       pad.jump = true;
@@ -105,15 +138,11 @@ export function touchControls(game, fire, jump) {
       pad.jump = false;
     },
   });
-  function zoom(active) {
-    pad.zoom = active;
-    $('scope').setAttribute('aria-pressed', String(active));
-  }
-  bind('scope', { tap: () => zoom(!pad.zoom) });
   bind('tpause', { tap: () => game.pause() });
   pad.reset = () => {
+    aim = null;
+    fingers.clear();
     for (const clear of cancel) clear();
-    zoom(false);
   };
   window.addEventListener('resize', pad.reset);
 

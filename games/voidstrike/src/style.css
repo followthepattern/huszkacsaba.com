@@ -95,6 +95,7 @@ svg {
 #world {
   outline: none;
   display: block;
+  touch-action: none;
 }
 #art {
   background:
@@ -701,7 +702,6 @@ th:first-child {
   --diameter: clamp(100px, 30vmin, 152px);
   --bottom: max(clamp(70px, 16dvh, 122px), calc(60px + env(safe-area-inset-bottom)));
   --left-edge: max(5.5vw, calc(env(safe-area-inset-left) + 10px));
-  --right-edge: max(5.5vw, calc(env(safe-area-inset-right) + 10px));
   --aux-offset: calc(var(--diameter) * 0.87);
 }
 #touch button,
@@ -750,10 +750,6 @@ th:first-child {
 #stick {
   left: var(--left-edge);
 }
-#shoot {
-  --accent: #ff8050;
-  right: var(--right-edge);
-}
 .knob {
   width: 43%;
   border: 1.5px solid var(--accent);
@@ -784,17 +780,10 @@ th:first-child {
 #leap {
   left: calc(var(--left-edge) + var(--aux-offset));
 }
-#scope {
-  right: calc(var(--right-edge) + var(--aux-offset));
-}
-.aux.held,
-#scope[aria-pressed='true'] {
+.aux.held {
   color: #08142a;
   border-color: white;
   background: var(--cyan);
-}
-#scope[aria-pressed='true'] .plus {
-  display: none;
 }
 #error {
   position: absolute;

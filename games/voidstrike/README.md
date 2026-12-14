@@ -21,9 +21,9 @@ Finishing a bot with a body hit triggers a cyan shockwave and a low confirmation
 | Pause | Esc or P |
 | Skip flyover | Click or press a movement key |
 
-On a phone, drag the cyan left stick to move. Drag the orange right stick to aim and hold it off-center to keep turning. Release it and tap it once to fire. The left stick stays active while you aim or shoot. Tap the double arrows to jump or hold them to keep hopping.
+On a phone, drag the cyan left stick to move. Drag anywhere on the right half of the screen to look around. The camera stops when your finger stops. Tap the right half to fire once at the crosshair. You can move with the left stick while aiming or firing. Tap the double arrows to jump or hold them to keep hopping.
 
-Tap the magnifier to zoom in and tap it again to return to the normal view. Mobile starts at 86° and desktop at 100°. You can change this in Settings. Touches outside the controls have no effect during play.
+Mobile starts at 86° and desktop at 100°. You can change this in Settings. Touch gestures never change the field of view.
 
 ## Development
 
