@@ -3,20 +3,24 @@ import { View } from './view.js';
 import { Match, STEP, LIMIT } from './sim.js';
 import { Hud, $, show } from './hud.js';
 import { Sound } from './sound.js';
-import { controls } from './controls.js';
+import { controls, touch } from './controls.js';
 
 const settings = {
   skill: 1,
   sens: 7,
-  fov: 100,
+  fov: touch ? 86 : 100,
   vol: 68,
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   invert: false,
   muted: false,
 };
-const configKey = 'voidstrike-settings-v1';
+const legacyKey = 'voidstrike-settings-v1';
+const configKey = touch ? 'voidstrike-touch-settings-v2' : legacyKey;
 try {
-  const saved = JSON.parse(localStorage.getItem(configKey));
+  const current = localStorage.getItem(configKey);
+  const saved = JSON.parse(current ?? localStorage.getItem(legacyKey));
+  // The old game saved 100° even if the player never opened settings.
+  if (touch && !current && saved?.fov === 100) delete saved.fov;
   for (const key in settings) if (typeof saved?.[key] === typeof settings[key]) settings[key] = saved[key];
 } catch {
   /* Local-file storage can be disabled. */
@@ -59,13 +63,14 @@ const game = {
   start() {
     sound.unlock();
     try {
-      if (!this.view) this.view = new View($('world'), settings);
+      if (!this.view) this.view = new View($('world'), settings, touch);
     } catch (err) {
       console.error(err);
       error('This game needs WebGL 2. Open it in a browser with hardware acceleration enabled.');
       return;
     }
     this.match = new Match((type, p, other, detail) => {
+      if (touch && type === 'frag' && p === this.match.me) input.reset();
       this.view.onEvent(type, p, other, detail);
       sound.event(type, p, other, this.match.me, detail);
       hud.event(type, p, other, detail);

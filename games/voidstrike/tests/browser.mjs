@@ -1,3 +1,4 @@
+import { checkSticks } from './touch.mjs';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ const observe = (p) => {
 const sleep = (ms) => page.waitForTimeout(ms);
 const snap = (name, p = page) => p.screenshot({ path: 'test-results/' + name + '.jpg', quality: 90 });
 const visible = (selector) => page.locator(selector).waitFor({ state: 'visible' });
-const url = new URL('../index.html', import.meta.url).href;
+const url = process.env.GAME_URL || new URL('../index.html', import.meta.url).href;
 // Drive the HUD with actual hit events at known times, independent of random bot aim.
 async function checkDamage(p) {
   const { outputFiles } = await build({
@@ -98,6 +99,7 @@ try {
   await visible('#controls');
   await page.keyboard.press('Escape');
   await page.click('#home .settings');
+  assert.equal(await page.inputValue('#fov'), '100');
   await page.selectOption('#skill', '0');
   await snap('settings');
   await page.click('#settings .close');
@@ -160,18 +162,32 @@ try {
     hasTouch: true,
   });
   observe(mobile);
+  await checkSticks(mobile);
   await mobile.goto(url);
+  assert.equal(await mobile.inputValue('#fov'), '86');
   await snap('landscape', mobile);
   await mobile.setViewportSize({ width: 390, height: 844 });
   await snap('phone', mobile);
   await mobile.setViewportSize({ width: 844, height: 390 });
   await mobile.tap('#begin');
   await mobile.tap('#world');
+  await mobile.waitForSelector('#hud');
   await mobile.tap('#shoot');
+  await mobile.waitForSelector('#notice.critical');
+  assert.equal(await mobile.innerText('#myPoints'), '1');
   await mobile.tap('#leap');
   await mobile.waitForTimeout(140);
   await snap('touch', mobile);
+  await mobile.tap('#scope');
+  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'true');
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await mobile.waitForSelector('#scope[aria-pressed="false"]');
+  await snap('touch-portrait', mobile);
+  await mobile.setViewportSize({ width: 844, height: 390 });
+  await mobile.tap('#scope');
+  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'true');
   await mobile.tap('#tpause');
+  assert.equal(await mobile.getAttribute('#scope', 'aria-pressed'), 'false');
   await mobile.waitForSelector('#pause', { state: 'visible' });
   await mobile.tap('#pause .controls');
   await snap('help', mobile);

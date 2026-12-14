@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#070e20" />
-    <meta name="description" content="Play Voidstrike in your browser. Jump between floating platforms and race four bots to 15 frags in a laser-only arena." />
+    <meta
+      name="description"
+      content="Play Voidstrike in your browser. Jump between floating platforms and race four bots to 15 frags in a laser-only arena."
+    />
     <title>Voidstrike — Sky Circuit</title>
     <link
       rel="icon"
@@ -173,12 +176,27 @@
         <button id="tpause" class="tool" aria-label="Pause">
           <svg><use href="#pauseicon" /></svg>
         </button>
-        <div id="stick"><div></div></div>
-        <button id="leap" aria-label="Jump">
+        <div id="stick" class="pad" role="group" aria-label="Move with left stick">
+          <div class="knob">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
+            </svg>
+          </div>
+        </div>
+        <button id="shoot" class="pad" aria-label="Right stick. Drag to aim, tap to fire">
+          <span class="knob"
+            ><svg><use href="#aim" /></svg
+          ></span>
+        </button>
+        <button id="leap" class="aux" aria-label="Jump">
           <svg><use href="#jump" /></svg>
         </button>
-        <button id="shoot" aria-label="Fire">
-          <svg><use href="#aim" /></svg>
+        <button id="scope" class="aux" aria-label="Zoom" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="M15 15l6 6M6.5 10h7" />
+            <path class="plus" d="M10 6.5v7" />
+          </svg>
         </button>
       </div>
       <div id="hint" hidden>Drag to aim · Click or press F to shoot · Esc pauses</div>
@@ -224,18 +242,15 @@
           </p>
         </div>
         <div id="touchHelp">
-          <p>Move<span>Left stick</span></p>
-          <p>Aim<span>Swipe on the right</span></p>
-          <p>
-            Fire laser<svg><use href="#aim" /></svg>
-          </p>
-          <p>
-            Jump<svg><use href="#jump" /></svg>
-          </p>
+          <p>Move<span>Drag left stick</span></p>
+          <p>Aim<span>Drag right stick</span></p>
+          <p>Fire laser<span>Tap right stick</span></p>
+          <p>Zoom in / out<span>Tap magnifier</span></p>
+          <p>Jump<span>Tap double arrows</span></p>
         </div>
         <aside>
-          Hold fire for repeated shots. Everyone has 100 HP. Headshots deal 100 damage and body hits deal 50.
-          Hold jump to chain hops and use the cyan pads to fly between decks.
+          <span id="repeatHelp">Hold fire for repeated shots.</span> Everyone has 100 HP. Headshots deal 100
+          damage and body hits deal 50. Hold jump to chain hops and use the cyan pads to fly between decks.
         </aside>
       </div>
       <div class="panel sheet" id="settings" hidden>

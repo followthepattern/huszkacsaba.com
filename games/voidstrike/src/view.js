@@ -138,8 +138,9 @@ function fx(scene) {
 }
 
 export class View {
-  constructor(canvas, settings) {
+  constructor(canvas, settings, touch = false) {
     this.settings = settings;
+    this.touch = touch;
     const renderer = (this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: true,
@@ -241,7 +242,8 @@ export class View {
     this.roll = damp(this.roll, clamp(-side * 0.0025, -0.043, 0.043), 9);
     const sway = Math.sin(this.step) * 0.016 * this.bob;
     const bob = Math.cos(this.step * 2) * 0.012 * this.bob;
-    const fov = settings.fov + motion * (this.boost * 12 + this.bob * 3) - this.zoom * 33;
+    const speedFov = this.touch ? 0 : motion * (this.boost * 12 + this.bob * 3);
+    const fov = settings.fov + speedFov - this.zoom * 33;
     camera.fov =
       (2 *
         Math.atan(Math.tan(T.MathUtils.degToRad(fov / 2)) / Math.max(1.24, Math.min(aspect, 1.85))) *
