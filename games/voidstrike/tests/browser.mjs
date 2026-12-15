@@ -72,7 +72,11 @@ async function checkDamage(p) {
     const bodyAward = document.getElementById('award').textContent;
     tick(1.2);
     const cleared = document.getElementById('notice').hidden;
-    return { first, second, dead, fresh, head, bodyOnly, bodyAward, cleared };
+    const keep = new Match((...args) => hud.event(...args), { motion: true, skill: 0, map: 'keep' });
+    keep.die(keep.me, null);
+    const lava = document.getElementById('death').textContent;
+    const feed = document.querySelector('#feed div').textContent;
+    return { first, second, dead, fresh, head, bodyOnly, bodyAward, cleared, lava, feed };
   });
   assert.ok(states.first.hp < 100 && states.first.hp > 50 && states.first.trail);
   assert.equal(states.first.loss, '−50 HP');
@@ -85,6 +89,8 @@ async function checkDamage(p) {
   assert.equal(states.head.hp, 0);
   assert.ok(states.bodyOnly && states.cleared);
   assert.equal(states.bodyAward, '+1 Frag');
+  assert.equal(states.lava, 'Fell into lava');
+  assert.equal(states.feed, 'You fell into lava');
 }
 try {
   observe(page);
@@ -154,6 +160,48 @@ try {
   await visible('#hud');
   await sleep(750);
   await snap('restart');
+  await page.keyboard.press('p');
+  await page.click('#pause .home');
+  await page.click('#chooseMap');
+  await visible('#maps');
+  await snap('arenas');
+  assert.equal(await page.getAttribute('.arena-card[aria-pressed=true]', 'data-map'), 'sky');
+  await page.keyboard.press('Escape');
+  await page.click('#chooseMap');
+  await page.click('[data-map="keep"]');
+  await page.reload();
+  assert.equal(await page.textContent('#home .map-name'), 'Ember Keep');
+  for (const [id, name] of [
+    ['keep', 'Ember Keep'],
+    ['sky', 'Sky Circuit'],
+    ['keep', 'Ember Keep'],
+  ]) {
+    await page.click('#chooseMap');
+    await page.click('[data-map="' + id + '"]');
+    await page.click('#begin');
+    await visible('#intro');
+    assert.equal(await page.textContent('#intro .map-name'), name);
+    await page.keyboard.press('f');
+    await visible('#hud');
+    await sleep(180);
+    await snap('play-' + id);
+    await page.keyboard.down('Tab');
+    await visible('#board');
+    assert.equal(await page.textContent('#verdict'), name);
+    await page.keyboard.up('Tab');
+    await page.keyboard.press('p');
+    await page.click('#pause .home');
+  }
+  const direct = new URL(url);
+  for (const [id, name] of [
+    ['sky', 'Sky Circuit'],
+    ['keep', 'Ember Keep'],
+    ['missing', 'Sky Circuit'],
+  ]) {
+    direct.searchParams.set('map', id);
+    await page.goto(direct.href);
+    assert.equal(await page.textContent('#home .map-name'), name);
+  }
   await page.close();
   console.log('Desktop game flow completed');
   const mobile = await browser.newPage({
@@ -168,7 +216,12 @@ try {
   await snap('landscape', mobile);
   await mobile.setViewportSize({ width: 390, height: 844 });
   await snap('phone', mobile);
+  await mobile.tap('#chooseMap');
+  await snap('arenas-phone', mobile);
   await mobile.setViewportSize({ width: 844, height: 390 });
+  await snap('arenas-landscape', mobile);
+  await mobile.tap('[data-map="keep"]');
+  assert.equal(await mobile.textContent('#home .map-name'), 'Ember Keep');
   await mobile.tap('#begin');
   await mobile.tap('#world');
   await mobile.waitForSelector('#hud');

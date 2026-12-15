@@ -1,6 +1,7 @@
 import * as T from 'three';
 import sky from '../assets/orbit.webp';
-import { decks, bridges, pads, pillars, MAP_SCALE } from './sim.js';
+import { SKY, MAP_SCALE } from './maps.js';
+import { keep } from './keep.js';
 import {
   box,
   tube,
@@ -216,8 +217,21 @@ function flag(scene, a) {
   };
 }
 
-export function arena(scene) {
+function skyCircuit(scene, level, { decks, bridges, pillars }) {
   const skyUpdate = space(scene);
+  const hub = deckPaint(true),
+    deckMat = deckPaint(),
+    bridgeMat = bridgePaint();
+  decks.forEach((d, i) => deck(level, d, i, i === 0 ? hub : deckMat));
+  bridges.forEach((b) => bridge(level, b, bridgeMat));
+  pillars.forEach((p, i) => pillar(level, p, i));
+  const flags = bridges.map((b) => flag(scene, b.angle));
+  return (t, camera) => {
+    skyUpdate(camera);
+    for (const update of flags) update(t);
+  };
+}
+export function arena(scene, map = SKY) {
   lights(scene);
   const sun = scene.children.find((m) => m.isDirectionalLight);
   sun.castShadow = true;
@@ -235,15 +249,10 @@ export function arena(scene) {
   sun.shadow.normalBias = 0.036;
   sun.shadow.bias = -0.00015;
   const level = group(scene);
-  const hub = deckPaint(true),
-    deckMat = deckPaint(),
-    bridgeMat = bridgePaint(),
-    padMat = padPaint();
-  decks.forEach((d, i) => deck(level, d, i, i === 0 ? hub : deckMat));
-  bridges.forEach((b) => bridge(level, b, bridgeMat));
-  pillars.forEach((p, i) => pillar(level, p, i));
-  const flags = bridges.map((b) => flag(scene, b.angle));
+  const updateWorld = map === SKY ? skyCircuit(scene, level, map) : keep(scene, level, map);
+  const padMat = padPaint();
   const flux = [];
+  const { pads } = map;
   for (const p of pads) {
     const root = group(level, ...p.pos.toArray());
     root.rotation.y = Math.atan2(-p.dir.x, -p.dir.z);
@@ -270,7 +279,7 @@ export function arena(scene) {
     if (m.isMesh && m.material.isMeshLambertMaterial) m.castShadow = m.receiveShadow = true;
   });
   return (t, camera) => {
-    skyUpdate(camera);
-    for (const update of [...flags, ...flux]) update(t);
+    updateWorld(t, camera);
+    for (const update of flux) update(t);
   };
 }

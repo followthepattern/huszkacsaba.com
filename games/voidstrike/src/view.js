@@ -2,7 +2,8 @@ import * as T from 'three';
 import { arena } from './arena.js';
 import { enemy, laser } from './models.js';
 import { glow, mesh, group, cyan, orange, up } from './mesh.js';
-import { clamp, eye, trace, forward, RELOAD, EYE, MAP_SCALE } from './sim.js';
+import { clamp, eye, trace, forward, RELOAD, EYE } from './sim.js';
+import { mapFor, KEEP } from './maps.js';
 
 const V = T.Vector3;
 function fx(scene) {
@@ -152,14 +153,28 @@ export class View {
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    this.scene = new T.Scene();
+    this.levels = new Map();
+    this.actors = new T.Group();
     this.camera = new T.PerspectiveCamera(70, 1, 0.05, 280);
-    this.world = arena(this.scene);
+    this.loadMap(mapFor(settings.map));
     this.gun = laser();
-    this.models = Array.from({ length: 4 }, (_, i) => enemy(this.scene, i));
-    this.fx = fx(this.scene);
+    this.models = Array.from({ length: 4 }, (_, i) => enemy(this.actors, i));
+    this.fx = fx(this.actors);
     this.resize();
     this.reset();
+  }
+  loadMap(map) {
+    if (this.map === map) return;
+    if (!this.levels.has(map)) {
+      const scene = new T.Scene();
+      this.levels.set(map, { scene, world: arena(scene, map) });
+    }
+    const { scene, world } = this.levels.get(map);
+    this.map = map;
+    this.world = world;
+    this.scene = scene;
+    scene.add(this.actors);
+    this.renderer.shadowMap.needsUpdate = true;
   }
   reset() {
     this.land =
@@ -255,8 +270,13 @@ export class View {
     camera.rotation.set(p.pitch + motion * this.kick, p.yaw, this.roll * motion, 'YXZ');
     if (intro > 0) {
       const k = intro * intro * (3 - 2 * intro);
-      camera.position.addScaledVector(new V(-15, 17, 14), k * MAP_SCALE);
-      camera.rotation.set(-0.41 * k, -0.413 * k, -0.065 * Math.sin(Math.PI * k), 'YXZ');
+      camera.position.addScaledVector(match.map.intro, k);
+      camera.rotation.set(
+        (match.map === KEEP ? -0.56 : -0.41) * k,
+        -0.413 * k,
+        -0.065 * Math.sin(Math.PI * k),
+        'YXZ'
+      );
     }
     if (p.dead) {
       this.deathAge += dt;

@@ -2,7 +2,12 @@
 
 Run `npm ci` and `npm run build` inside `games/voidstrike`. Open **index.html** in a browser with WebGL 2 and select **Play**. The build includes all artwork, audio synthesis, code and fonts. It works offline without an install or server.
 
-**Sky Circuit** is an original space arena with nine decks, twelve jump pads and four local bots. Race to 15 frags. Your score is blue and the top bot's score is orange. Your laser has infinite shots. Choose **Settings → Opponents → Practice targets** to play without return fire.
+Select **Maps** on the main menu, choose an arena, then press **Play**. The browser remembers your choice. You can also open a link to select a map directly.
+
+- [Sky Circuit](https://playvoidstrike.vercel.app/?map=sky) has nine floating decks, four bridges and twelve jump pads. The arena is now 25% wider and deeper. The pads on the outer decks send you back to the central hub.
+- [Ember Keep](https://playvoidstrike.vercel.app/?map=keep) has a stone courtyard, covered passages and a high bridge. Avoid the four lava channels and ride the six jump pads to the upper galleries.
+
+Race four local bots to 15 frags. Your score is blue and the top bot's score is orange. Your laser has infinite shots. Choose **Settings → Opponents → Practice targets** to play without return fire.
 
 Spot Vex by the red V-shaped visor, Nova by the amber lens, Jett by the blue fins and Echo by the violet crest. The four suits share the same hitboxes.
 
@@ -35,5 +40,6 @@ The game has its own Vercel project. Its root directory is `games/voidstrike` an
 - `npm run check:browser` runs the standalone file in Chrome with desktop and emulated touch controls.
 - `npm run check:audio` renders the four shot outcomes in Chrome and checks levels, cue differences and muting.
 - `npm run check:round` runs a full match and tests replay. It can take a couple of minutes.
+  To run it in Ember Keep, use `GAME_URL="file://$PWD/index.html?map=keep" npm run check:round`.
 
 Three.js and Chakra Petch license notices are included in the HTML. See [the artwork notes](assets/art.md) for the original background prompts.

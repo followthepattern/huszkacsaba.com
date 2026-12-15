@@ -1,10 +1,87 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 as V } from 'three';
-import { Match, STEP, pads, move, decks, trace, forward, eye, LIMIT } from '../src/sim.js';
+import { Match, STEP, move, trace, forward, eye, floorAt, LIMIT } from '../src/sim.js';
+import { SKY, KEEP } from '../src/maps.js';
+const { decks, pads } = SKY;
 const idle = { x: 0, y: 0, jump: false, fire: false };
 const noop = () => {};
 const match = () => new Match(noop, { skill: 0 });
+const keepMatch = () => new Match(noop, { skill: 0, map: 'keep' });
+test('all spawn and route points have a floor, exits, and room to stand', () => {
+  for (const map of [SKY, KEEP]) {
+    const m = new Match(noop, { skill: 0, map: map.id });
+    for (const [i, node] of map.nodes.entries()) {
+      assert.ok(map.routes[i].length);
+      assert.equal(floorAt(node.pos, 0, undefined, map), node.pos.y);
+      m.spawn(m.me, i);
+      move(m.me, new V(), false, STEP, noop);
+      assert.ok(m.me.ground && m.me.pos.equals(node.pos), map.name + ' node ' + i);
+    }
+  }
+});
+test('all six Ember Keep pads reach their galleries from rest and on the run', () => {
+  assert.equal(KEEP.pads.length, 6);
+  for (const pad of KEEP.pads) {
+    for (const running of [false, true]) {
+      const p = keepMatch().me;
+      p.pos.copy(running ? KEEP.nodes[pad.from].pos : pad.pos);
+      const wish = pad.pos.clone().sub(p.pos).normalize();
+      let launched;
+      for (let n = 0; n < 340; n++) {
+        move(p, wish, false, STEP, (type, body, actual) => {
+          if (type === 'launch') launched = actual;
+        });
+        if (launched && p.ground) break;
+      }
+      assert.equal(launched, pad);
+      assert.ok(
+        p.ground && p.pos.distanceTo(KEEP.nodes[pad.to].pos) < 3,
+        'miss ' + pad.to + ' at ' + p.pos.toArray()
+      );
+    }
+  }
+});
+test('Ember Keep bridge provides cover overhead and an open path underneath', () => {
+  const m = keepMatch(),
+    p = m.me,
+    bot = m.players[3];
+  p.pos.set(0, 0, -10);
+  bot.pos.set(0, 5.5, -10);
+  assert.equal(floorAt(p.pos, 0, undefined, m.map), 0);
+  assert.equal(floorAt(bot.pos, 0, undefined, m.map), 5.5);
+  const up = trace(eye(p), new V(0, 1, 0), m.players, p);
+  assert.equal(up.target, null);
+  assert.ok(Math.abs(up.point.y - 4.4) < 0.001);
+  bot.pos.set(0, 0, -14);
+  assert.equal(trace(eye(p), forward(0), m.players, p).target, bot);
+  p.pos.set(0, 0, 0);
+  assert.equal(trace(eye(p), new V(0, 1, 0), [], p).distance, 120);
+});
+test('striking the underside of a bridge stops the ascent without pushing the player sideways', () => {
+  const p = keepMatch().me;
+  p.pos.set(0, 2.4, -10);
+  p.ground = false;
+  p.vel.set(0, 15, 0);
+  move(p, new V(), false, STEP, noop);
+  assert.equal(p.vel.y, 0);
+  move(p, new V(), false, STEP, noop);
+  assert.ok(p.vel.y < 0);
+  assert.equal(p.pos.z, -10);
+  assert.equal(p.pos.x, 0);
+});
+test('the fortress walls stop movement and lava triggers a safe respawn', () => {
+  const m = keepMatch(),
+    p = m.me;
+  p.pos.set(24, 0, 0);
+  for (let i = 0; i < 120; i++) m.step({ ...idle, x: 1 });
+  assert.ok(p.pos.x > 25 && p.pos.x < 26);
+  p.pos.set(11, 0, 8);
+  p.vel.set(0, 0, 0);
+  for (let i = 0; i < 260; i++) m.step(idle);
+  assert.equal(p.deaths, 1);
+  assert.ok(p.ground && !p.dead && p.health === 100);
+});
 test('all launch paths clear the cover and land on the intended deck', () => {
   for (const pad of pads) {
     const p = match().me;
@@ -62,8 +139,9 @@ test('laser traces nearest target, critical hits and solid cover', () => {
   m.fire(p, dir);
   assert.ok(v.dead);
   assert.equal(p.score, 1);
-  p.pos.set(5.45, 0, 10);
-  v.pos.set(5.45, 0, 2);
+  const cover = SKY.pillars[0].pos;
+  p.pos.copy(cover).z += 4;
+  v.pos.copy(cover).z -= 4;
   v.dead = 0;
   assert.equal(trace(eye(p), dir, m.players, p).target, null);
 });

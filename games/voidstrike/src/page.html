@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#070e20" />
     <meta
       name="description"
-      content="Play Voidstrike in your browser. Jump between floating platforms and race four bots to 15 frags in a laser-only arena."
+      content="Play Voidstrike in your browser. Race four bots to 15 frags with a laser on the floating decks of Sky Circuit or in the fortress of Ember Keep."
     />
     <title>Voidstrike — Sky Circuit</title>
     <link
@@ -105,6 +105,9 @@
           <button id="begin" class="action primary">
             <svg><use href="#play" /></svg>Play
           </button>
+          <button id="chooseMap" class="action" aria-controls="maps">
+            <svg><use href="#map" /></svg>Maps
+          </button>
           <button class="action controls">
             <svg><use href="#keys" /></svg>Controls
           </button>
@@ -114,8 +117,8 @@
         </div>
       </div>
       <div class="location">
-        <svg><use href="#map" /></svg>Sky Circuit<i></i><svg><use href="#aim" /></svg
-        ><span class="mode">Deathmatch</span>
+        <svg><use href="#map" /></svg><span class="map-name">Sky Circuit</span><i></i
+        ><svg><use href="#aim" /></svg><span class="mode">Deathmatch</span>
       </div>
     </main>
     <nav id="tools">
@@ -127,7 +130,7 @@
       </button>
     </nav>
     <div id="intro" hidden>
-      <div>Sky Circuit<small>Deathmatch</small></div>
+      <div><span class="map-name">Sky Circuit</span><small>Deathmatch</small></div>
     </div>
     <div id="hud" hidden>
       <div id="vignette"></div>
@@ -202,6 +205,20 @@
           </button>
         </div>
       </div>
+      <div class="panel sheet" id="maps" hidden>
+        <button class="close tool" aria-label="Back">
+          <svg><use href="#x" /></svg>
+        </button>
+        <h2>Choose map</h2>
+        <div class="arenas">
+          <button class="arena-card" data-map="sky">
+            <b>Sky Circuit</b><span>9 decks · 12 jump pads</span>
+          </button>
+          <button class="arena-card" data-map="keep">
+            <b>Ember Keep</b><span>2 levels · 6 jump pads</span>
+          </button>
+        </div>
+      </div>
       <div class="panel sheet" id="controls" hidden>
         <button class="close tool" aria-label="Back">
           <svg><use href="#x" /></svg>
@@ -232,7 +249,7 @@
         </div>
         <aside>
           <span id="repeatHelp">Hold fire for repeated shots.</span> Everyone has 100 HP. Headshots deal 100
-          damage and body hits deal 50. Hold jump to chain hops and use the cyan pads to fly between decks.
+          damage and body hits deal 50. Hold jump to chain hops and use the cyan pads to reach higher ground.
         </aside>
       </div>
       <div class="panel sheet" id="settings" hidden>

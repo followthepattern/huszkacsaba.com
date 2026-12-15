@@ -1,84 +1,29 @@
-import { Vector3 as V, Ray, Box3, Sphere, MathUtils } from 'three';
+import { Vector3 as V, Ray, Sphere, MathUtils } from 'three';
+import { STEP, GRAVITY, SKY, mapFor } from './maps.js';
+export { STEP, GRAVITY } from './maps.js';
 
-export const STEP = 1 / 120,
-  GRAVITY = 24,
-  EYE = 1.57,
+export const EYE = 1.57,
   MAX_HEALTH = 100,
   LIMIT = 15,
   RELOAD = 0.44;
 export const clamp = MathUtils.clamp;
 const rand = (a, b) => a + Math.random() * (b - a);
-// Expand horizontal spaces without scaling the players, cover, or vertical jump heights.
-export const MAP_SCALE = 1.1;
-const point = (r, a, y = 0) => new V(r * Math.sin(a), y, r * Math.cos(a));
 
-// One source for rendering, collision, launch vectors and bot routes.
-export const decks = [{ pos: new V(), r: 10.4 }],
-  bridges = [],
-  pads = [],
-  pillars = [];
-for (let i = 0; i < 4; i++) {
-  const a = (i * Math.PI) / 2;
-  decks.push({ pos: point(21, a), r: 6.25 });
-  bridges.push({ pos: point(12.5, a), angle: a, w: i % 2 ? 4.7 : 5.7, length: 7 });
-}
-for (let i = 0; i < 4; i++) {
-  const a = ((i + 0.5) * Math.PI) / 2;
-  decks.push({ pos: point(i % 2 ? 24 : 22, a, i % 2 ? 6.6 : 4.2), r: 5.25 });
-  pillars.push({ pos: point(7.7, a), r: 1.04, height: i % 2 ? 2.45 : 3.25, angle: a });
-  for (let side of [-1, 1]) {
-    const angle = (i * Math.PI) / 2;
-    pillars.push({
-      pos: point(24.2, angle).add(point(side * 3.35, angle + Math.PI / 2)),
-      r: 0.83,
-      height: 3.9,
-      angle,
-    });
-  }
-  pillars.push({
-    pos: decks.at(-1).pos.clone().add(point(3.85, a)),
-    r: 1.04,
-    height: i % 2 ? 6.4 : 5,
-    angle: a,
-  });
-}
-for (const { pos } of [...decks, ...bridges, ...pillars]) {
-  pos.x *= MAP_SCALE;
-  pos.z *= MAP_SCALE;
-}
-for (const d of decks) d.r *= MAP_SCALE;
-for (const b of bridges) {
-  b.w *= MAP_SCALE;
-  b.length *= MAP_SCALE;
-}
-function pad(from, to, offset, time) {
-  const start = decks[from].pos,
-    end = decks[to].pos;
-  const dir = end.clone().sub(start).setY(0).normalize();
-  const pos = start.clone().addScaledVector(dir, offset * MAP_SCALE);
-  const target = end.clone().addScaledVector(dir, to === 0 ? -3.2 * MAP_SCALE : 0);
-  const vel = target.clone().sub(pos).divideScalar(time);
-  vel.y += (GRAVITY * (time + STEP)) / 2;
-  pads.push({ pos, vel, dir, from, to, time });
-}
-for (let i = 0; i < 4; i++) {
-  pad(i + 1, i + 5, 4.35, 1.35);
-  pad(i + 1, ((i + 3) % 4) + 5, 4.35, 1.35);
-  pad(i + 5, 0, 3.15, 1.48);
-}
-
-export function floorAt(pos, extra = 0, ceiling = pos.y + 0.01) {
+export function floorAt(pos, extra = 0, ceiling = pos.y + 0.01, map = SKY) {
+  const { decks, pillars, obstacles } = map;
   let top = -Infinity;
   for (const d of decks)
     if (d.pos.y <= ceiling && (pos.x - d.pos.x) ** 2 + (pos.z - d.pos.z) ** 2 < (d.r + extra) ** 2)
       top = Math.max(top, d.pos.y);
-  for (const b of bridges) {
-    if (ceiling < 0) continue;
-    const dx = Math.abs(pos.x - b.pos.x),
-      dz = Math.abs(pos.z - b.pos.z);
-    const vertical = Math.abs(b.pos.z) > 1;
-    if ((vertical ? dx : dz) < b.w / 2 + extra && (vertical ? dz : dx) < b.length / 2 + extra)
-      top = Math.max(top, 0);
+  for (const { min, max } of obstacles) {
+    if (
+      max.y <= ceiling &&
+      pos.x >= min.x - extra &&
+      pos.x <= max.x + extra &&
+      pos.z >= min.z - extra &&
+      pos.z <= max.z + extra
+    )
+      top = Math.max(top, max.y);
   }
   for (const p of pillars)
     if (p.pos.y + p.height <= ceiling && (pos.x - p.pos.x) ** 2 + (pos.z - p.pos.z) ** 2 < (p.r + extra) ** 2)
@@ -102,7 +47,8 @@ function slide(body, c, r) {
   body.vel.z -= dot * dz;
 }
 export function move(body, wish, jump, dt, event) {
-  const { pos, vel } = body;
+  const { pos, vel, map } = body;
+  const { pillars, decks, pads } = map;
   body.padTime = Math.max(0, body.padTime - dt);
   const onFloor = body.ground;
   if (onFloor && jump) {
@@ -140,7 +86,24 @@ export function move(body, wish, jump, dt, event) {
   for (const d of decks) {
     if (previous < d.pos.y - 0.06 && pos.y > d.pos.y - 3.1) slide(body, d.pos, d.r + 0.31);
   }
-  const floor = floorAt(pos, 0.2, previous + 0.045);
+  // Resolve the sides and underside of upper walkways and the perimeter.
+  for (const { min, max } of map.obstacles) {
+    if (previous >= max.y - 0.045 || pos.y + 1.92 <= min.y) continue;
+    if (pos.x < min.x - 0.34 || pos.x > max.x + 0.34 || pos.z < min.z - 0.34 || pos.z > max.z + 0.34)
+      continue;
+    if (previous + 1.92 <= min.y && vel.y > 0) {
+      pos.y = min.y - 1.92;
+      vel.y = 0;
+      continue;
+    }
+    const dx = Math.min(pos.x - min.x, max.x - pos.x),
+      dz = Math.min(pos.z - min.z, max.z - pos.z);
+    const axis = dx < dz ? 'x' : 'z';
+    const side = pos[axis] < (min[axis] + max[axis]) * 0.5 ? -1 : 1;
+    pos[axis] = side === -1 ? min[axis] - 0.34 : max[axis] + 0.34;
+    if (vel[axis] * side < 0) vel[axis] = 0;
+  }
+  const floor = floorAt(pos, 0.2, previous + 0.045, map);
   body.ground = vel.y <= 0 && pos.y <= floor;
   if (body.ground) {
     if (!onFloor) event('land', body, -vel.y);
@@ -162,14 +125,6 @@ export function move(body, wish, jump, dt, event) {
   }
 }
 
-const obstacles = bridges.map((b) => {
-  const size = Math.abs(b.pos.z) > 1 ? new V(b.w, 1, b.length) : new V(b.length, 1, b.w);
-  return new Box3().setFromCenterAndSize(b.pos.clone().setY(-0.5), size);
-});
-const cylinders = [
-  ...pillars.map((p) => ({ p: p.pos, r: p.r, low: p.pos.y, high: p.pos.y + p.height })),
-  ...decks.map((d) => ({ p: d.pos, r: d.r, low: d.pos.y - 2.5, high: d.pos.y })),
-];
 const ray = new Ray(),
   contact = new V(),
   hitSphere = new Sphere();
@@ -178,7 +133,7 @@ const hitZones = [
   { height: 1.08, radius: 0.496, head: false },
   { height: 0.5, radius: 0.4, head: false },
 ];
-function wallDistance(origin, dir) {
+function wallDistance(origin, dir, { obstacles, cylinders }) {
   let near = 120;
   ray.set(origin, dir);
   for (const box of obstacles)
@@ -190,7 +145,7 @@ function wallDistance(origin, dir) {
     const b = x * dir.x + z * dir.z,
       c = x * x + z * z - r * r;
     const det = b * b - a * c;
-    if (det < 0) continue;
+    if (det < 0 || (a < 1e-10 && c > 0)) continue;
     const root = Math.sqrt(det);
     const first = a < 1e-10 ? -Infinity : (-b - root) / a;
     const last = a < 1e-10 ? Infinity : (-b + root) / a;
@@ -210,7 +165,7 @@ export const eye = (body) => body.pos.clone().add(new V(0, EYE, 0));
 export const forward = (yaw, pitch = 0) =>
   new V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 export function trace(origin, dir, players, ignore) {
-  let distance = wallDistance(origin, dir),
+  let distance = wallDistance(origin, dir, ignore?.map ?? SKY),
     target = null,
     critical = false;
   for (const body of players) {
@@ -234,11 +189,13 @@ export function trace(origin, dir, players, ignore) {
 export class Match {
   constructor(event, settings) {
     this.event = event;
+    this.map = mapFor(settings.map);
     this.settings = settings;
     this.time = 0;
     this.winner = null;
     this.players = ['You', 'Vex', 'Nova', 'Jett', 'Echo'].map((name, id) => ({
       id,
+      map: this.map,
       name,
       pos: new V(),
       vel: new V(),
@@ -252,13 +209,14 @@ export class Match {
       dead: 0,
     }));
     this.me = this.players[0];
-    for (const p of this.players) this.spawn(p, [1, 0, 6, 3, 4][p.id], true);
+    for (const p of this.players) this.spawn(p, this.map.starts[p.id], true);
   }
   spawn(p, index, first = false) {
+    const { nodes } = this.map;
     if (index === undefined) {
       let best = -1;
-      for (let i = 0; i < decks.length; i++) {
-        const d = decks[i].pos;
+      for (let i = 0; i < nodes.length; i++) {
+        const d = nodes[i].pos;
         const safety =
           Math.min(...this.players.filter((b) => b !== p && !b.dead).map((b) => b.pos.distanceTo(d)), 24) +
           rand(0, 6);
@@ -268,7 +226,7 @@ export class Match {
         }
       }
     }
-    p.pos.copy(decks[index].pos);
+    p.pos.copy(nodes[index].pos);
     p.vel.set(0, 0, 0);
     p.wish.set(0, 0, 0);
     p.health = MAX_HEALTH;
@@ -280,6 +238,7 @@ export class Match {
     p.pitch = 0;
     p.cool = p.id ? rand(1.4, 2.2) : 0;
     p.node = index;
+    p.lastNode = -1;
     p.next = null;
     p.wait = rand(0.3, 1.3);
     p.think = 0;
@@ -312,46 +271,46 @@ export class Match {
     if (target.health === 0) this.die(target, p, shot.critical);
   }
   chooseRoute(p) {
-    const from = p.node;
-    if (from === 0) p.next = { pos: decks[1 + Math.floor(Math.random() * 4)].pos };
-    else if (from < 5 && Math.random() < 0.31) p.next = { pos: decks[0].pos };
-    else {
-      const options = pads.filter((pad) => pad.from === from);
-      p.next = options[Math.floor(Math.random() * options.length)];
-    }
+    const routes = this.map.routes[p.node];
+    const onward = routes.filter((r) => r.to !== p.lastNode);
+    const options = onward.length && Math.random() < 0.86 ? onward : routes;
+    p.next = options[Math.floor(Math.random() * options.length)];
     p.routeTime = 0;
   }
   bot(p, dt) {
+    const { nodes } = this.map;
     const hard = this.settings.skill === 2;
     p.wait -= dt;
     p.think -= dt;
     p.hop -= dt;
     p.routeTime += dt;
     if (!p.next && p.wait <= 0) this.chooseRoute(p);
-    const dest = p.next?.pos || decks[p.node].pos;
+    const dest = p.next?.pos || nodes[p.node].pos;
     p.wish.copy(dest).sub(p.pos).setY(0);
     const length = p.wish.length();
-    // Landing on the hub can leave sideways momentum from a diagonal launch.
-    // Line up with the entrance before hopping onto a narrow bridge.
+    // Shed sideways momentum before jumping onto a narrow crossing.
     let aligned = true;
-    if (p.node === 0 && p.next && !p.next.dir) {
-      const across = Math.abs(dest.z) > 1 ? 'x' : 'z';
+    if (p.next && !p.next.dir) {
+      const start = nodes[p.node].pos;
+      const across = Math.abs(dest.z - start.z) > Math.abs(dest.x - start.x) ? 'x' : 'z';
+      aligned = Math.abs(p.wish[across]) < 1.25 && Math.abs(p.vel[across]) < 1.6;
       p.wish[across] *= 3;
-      aligned = Math.abs(p.pos[across]) < 1.5 && Math.abs(p.vel[across]) < 1.6;
     }
     if (!p.next && length < 2) {
       const a = this.time * 2 + p.id * 4;
       p.wish.x += Math.cos(a) * 1.7;
       p.wish.z += Math.sin(a) * 1.7;
     }
-    if (p.next && !p.next.dir && length < 1.6) {
-      p.node = decks.findIndex((d) => d.pos === dest);
+    if (p.next && !p.next.dir && length < 1.6 && Math.abs(p.pos.y - dest.y) < 1.9) {
+      p.routeTime = 0;
+      p.lastNode = p.node;
+      p.node = p.next.to ?? nodes.findIndex((d) => d.pos === dest);
       p.next = null;
       p.wait = rand(0.6, 2.1);
     }
-    if (p.routeTime > 6 && p.ground) {
-      p.node = decks.reduce(
-        (i, d, j) => (d.pos.distanceTo(p.pos) < decks[i].pos.distanceTo(p.pos) ? j : i),
+    if (p.ground && (p.routeTime > 7 || (p.pos.y < nodes[p.node].pos.y - 2 && !p.next?.drop))) {
+      p.node = nodes.reduce(
+        (i, d, j) => (d.pos.distanceTo(p.pos) < nodes[i].pos.distanceTo(p.pos) ? j : i),
         0
       );
       p.next = null;
@@ -360,7 +319,7 @@ export class Match {
     }
     p.wish.multiplyScalar(1.5).clampLength(0, 1);
     if (p.padTime > 0) p.wish.set(0, 0, 0);
-    const jump = p.hop <= 0 && p.ground && !!p.next && !p.next.dir && aligned && length > 5.5;
+    const jump = p.hop <= 0 && p.ground && !!p.next && !p.next.dir && !p.next.drop && aligned && length > 5.5;
     if (jump) p.hop = rand(1.1, 3.3);
     const origin = eye(p);
     if (p.think <= 0 || p.target?.dead) {
@@ -372,7 +331,7 @@ export class Match {
         const dir = eye(b).sub(origin);
         const d = dir.length();
         const rank = (d + rand(1, 10)) * (b.id === 0 ? 0.81 : 1);
-        if (rank < best && wallDistance(origin, dir.normalize()) >= d - 0.3) {
+        if (rank < best && wallDistance(origin, dir.normalize(), this.map) >= d - 0.3) {
           best = rank;
           p.target = b;
         }
@@ -420,6 +379,7 @@ export class Match {
       if (this.winner) break;
       move(p, p.wish, jump, dt, (type, b, arg) => {
         if (type === 'launch' && b.id) {
+          b.lastNode = b.node;
           b.node = arg.to;
           b.next = null;
           b.wait = arg.time + rand(0.35, 1.75);
@@ -427,7 +387,7 @@ export class Match {
         }
         this.event(type, b, arg);
       });
-      if (p.pos.y < -13) this.die(p, null);
+      if (p.pos.y < this.map.fall) this.die(p, null);
     }
   }
 }

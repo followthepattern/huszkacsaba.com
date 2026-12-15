@@ -14,7 +14,8 @@ page.on('pageerror', (e) => {
   console.error(e.message);
 });
 try {
-  await page.goto(new URL('../index.html', import.meta.url).href);
+  await page.goto(process.env.GAME_URL || new URL('../index.html', import.meta.url).href);
+  const arena = await page.getAttribute('#world', 'aria-label');
   await page.click('#home .settings');
   await page.selectOption('#skill', '2');
   await page.uncheck('#motion');
@@ -35,6 +36,7 @@ try {
   assert.ok(home.y + home.height <= 460);
   await page.click('#again');
   await page.waitForSelector('#hud');
+  assert.equal(await page.getAttribute('#world', 'aria-label'), arena);
   assert.equal(await page.innerText('#myPoints'), '0');
   assert.equal(await page.innerText('#theirPoints'), '0');
   assert.equal(await page.innerText('#health'), '100');

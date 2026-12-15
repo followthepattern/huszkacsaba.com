@@ -311,6 +311,79 @@ h2 {
 .sheet h2 {
   font-size: clamp(28px, 4.4vh, 46px);
 }
+#maps {
+  width: min(92vw, 920px);
+}
+.arenas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 24px);
+}
+.arena-card {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  aspect-ratio: 1.53;
+  max-height: 65vh;
+  width: 100%;
+  padding: 5%;
+  gap: 0.3em;
+  border: 2px solid #576684;
+  background:
+    linear-gradient(transparent 44%, #03091ace 80%, #040b1d),
+    var(--preview) center / cover;
+  font-size: clamp(10px, 1.45vw, 14px);
+  letter-spacing: 0.1em;
+  color: #c9d9ed;
+  text-shadow: 0 2px 6px #030816;
+  transition:
+    filter 0.15s,
+    border-color 0.15s;
+}
+.arena-card[data-map='sky'] {
+  --preview: url('../assets/sky.webp');
+}
+.arena-card[data-map='keep'] {
+  --preview: url('../assets/keep.webp');
+}
+.arena-card b {
+  font-size: 2.2em;
+  letter-spacing: -0.02em;
+  font-style: oblique 11deg;
+  color: white;
+  line-height: 1;
+}
+.arena-card[aria-pressed='true'] {
+  border-color: var(--cyan);
+}
+.arena-card[aria-pressed='true']::after {
+  content: 'Selected';
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: var(--cyan);
+  color: #08142b;
+  padding: 0.36em 0.65em 0.45em 1em;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0.52em 100%);
+  font-size: 0.86em;
+  text-shadow: none;
+}
+@media (hover: hover) {
+  .arena-card:hover {
+    filter: brightness(1.22);
+    border-color: white;
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .arenas {
+    grid-template-columns: 1fr;
+  }
+  .arena-card {
+    max-height: 35vh;
+    font-size: 12px;
+  }
+}
 .close {
   position: absolute;
   right: 16px;

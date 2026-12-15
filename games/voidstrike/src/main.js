@@ -1,11 +1,13 @@
 import './style.css';
 import { View } from './view.js';
 import { Match, STEP, LIMIT } from './sim.js';
+import { mapFor, SKY } from './maps.js';
 import { Hud, $, show } from './hud.js';
 import { Sound } from './sound.js';
 import { controls, touch } from './controls.js';
 
 const settings = {
+  map: SKY.id,
   skill: 1,
   sens: 7,
   fov: touch ? 86 : 100,
@@ -25,6 +27,8 @@ try {
 } catch {
   /* Local-file storage can be disabled. */
 }
+const url = new URL(location.href);
+settings.map = mapFor(url.searchParams.get('map') ?? settings.map).id;
 const hud = new Hud(),
   sound = new Sound(settings);
 const introDuration = 1.86;
@@ -39,11 +43,13 @@ let state = 'home',
 
 function showPanel(id) {
   panel = id;
+  $('home').inert = !!id;
   for (const el of document.querySelectorAll('.panel')) el.hidden = el.id !== id;
   show('overlay', !!id);
   show('tools', (!id && state === 'home') || id === 'pause');
   $('overlay').scrollTop = 0;
 }
+const canDismiss = () => ['controls', 'settings', 'maps'].includes(panel);
 function error(msg) {
   $('error').textContent = msg;
   show('error');
@@ -64,6 +70,7 @@ const game = {
     sound.unlock();
     try {
       if (!this.view) this.view = new View($('world'), settings, touch);
+      else this.view.loadMap(mapFor(settings.map));
     } catch (err) {
       console.error(err);
       error('This game needs WebGL 2. Open it in a browser with hardware acceleration enabled.');
@@ -123,8 +130,10 @@ const game = {
     this.match = null;
   },
   back() {
-    if (panel === 'controls' || panel === 'settings') {
+    if (canDismiss()) {
+      const choosingMap = panel === 'maps';
       showPanel(state === 'home' ? null : 'pause');
+      if (choosingMap) $('chooseMap').focus();
       if (state === 'paused') draw();
     } else if (this.running()) this.pause();
     else if (state === 'ended') this.home();
@@ -204,6 +213,12 @@ function save() {
   try {
     localStorage.setItem(configKey, JSON.stringify(settings));
   } catch {}
+  const map = mapFor(settings.map);
+  document.title = 'Voidstrike — ' + map.name;
+  $('world').setAttribute('aria-label', map.name + ' arena');
+  for (const el of document.querySelectorAll('.map-name')) el.textContent = map.name;
+  for (const card of document.querySelectorAll('.arena-card'))
+    card.setAttribute('aria-pressed', card.dataset.map === map.id);
   const muted = settings.muted || !settings.vol;
   toolIcon('audio', muted ? 'silent' : 'volume', muted ? 'Enable audio' : 'Mute audio');
   sound.level();
@@ -240,8 +255,26 @@ for (const el of document.querySelectorAll('.controls,.settings,.home,.close')) 
   };
 }
 $('overlay').onclick = (e) => {
-  if (e.target === $('overlay') && (panel === 'controls' || panel === 'settings')) game.back();
+  if (e.target === $('overlay') && canDismiss()) game.back();
 };
+$('chooseMap').onclick = () => {
+  uiTone();
+  showPanel('maps');
+  document.querySelector('.arena-card[aria-pressed="true"]').focus();
+};
+for (const card of document.querySelectorAll('.arena-card')) {
+  card.onclick = () => {
+    uiTone();
+    settings.map = card.dataset.map;
+    if (url.protocol !== 'file:' && url.searchParams.has('map')) {
+      url.searchParams.set('map', settings.map);
+      history.replaceState(null, '', url);
+    }
+    save();
+    showPanel(null);
+    $('begin').focus();
+  };
+}
 $('begin').onclick = $('again').onclick = () => game.start();
 $('resume').onclick = () => {
   uiTone();

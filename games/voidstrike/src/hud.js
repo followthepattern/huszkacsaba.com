@@ -58,12 +58,12 @@ export class Hud {
           : '<svg><use href="#kill"/></svg>';
         row.prepend(frag);
         row.append(victim);
-      } else row.textContent = p.name + (p.id ? ' fell' : ' fell into space');
+      } else row.textContent = p.name + ' fell into ' + p.map.hazard;
       $('feed').prepend(row);
       this.logs.push({ row, life: 4 });
       if (!p.id) {
         const reason = critical ? 'Headshot by ' : 'Eliminated by ';
-        text('death', other ? reason + other.name : 'Lost in space');
+        text('death', other ? reason + other.name : 'Fell into ' + p.map.hazard);
         $('death').classList.toggle('critical', !!critical);
         this.note = this.hit = 0;
       }
@@ -142,7 +142,7 @@ export class Hud {
     show('death', !!p.dead);
   }
   board(match, end = false) {
-    text('verdict', !end ? 'Sky Circuit' : match.winner.id === 0 ? 'Victory' : match.winner.name + ' wins');
+    text('verdict', !end ? match.map.name : match.winner.id === 0 ? 'Victory' : match.winner.name + ' wins');
     text(
       'subtitle',
       (match.settings.skill ? 'Deathmatch' : 'Practice') + '  ·  First to ' + LIMIT + ' frags'

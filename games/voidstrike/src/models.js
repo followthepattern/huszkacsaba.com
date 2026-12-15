@@ -216,7 +216,7 @@ export function enemy(scene, index) {
     fall = null;
   const rotation = new T.Quaternion(),
     pivot = new T.Vector3();
-  function tumble(dt) {
+  function tumble(dt, map) {
     const f = fall;
     f.age += dt;
     const t = f.age;
@@ -231,7 +231,7 @@ export function enemy(scene, index) {
     const oldY = f.center.y;
     f.velocity.y -= GRAVITY * dt;
     f.center.addScaledVector(f.velocity, dt);
-    const floor = floorAt(f.center, 0, oldY);
+    const floor = floorAt(f.center, 0, oldY, map);
     const clearance = 0.29 + 0.61 * Math.cos(angle);
     if (f.center.y < floor + clearance) {
       f.center.y = floor + clearance;
@@ -295,7 +295,7 @@ export function enemy(scene, index) {
     },
     update(p, dt, camera) {
       marker.visible = !p.dead;
-      if (p.dead && fall) return tumble(dt);
+      if (p.dead && fall) return tumble(dt, p.map);
       root.visible = shadow.visible = !p.dead;
       if (p.dead) {
         yaw = null;
@@ -360,7 +360,7 @@ export function enemy(scene, index) {
       mark.visible = !p.shield;
       arrow.material = paint(p.shield ? 0x48f8ff : 0xff4820, true);
       for (const jet of jets) jet.material.opacity = airborne * (0.87 + 0.13 * Math.sin(clock * 38));
-      const floor = floorAt(p.pos);
+      const floor = floorAt(p.pos, 0, p.pos.y + 0.01, p.map);
       shadow.visible = Number.isFinite(floor);
       if (shadow.visible) {
         shadow.position.set(p.pos.x, floor + 0.027, p.pos.z);
