@@ -1,8 +1,9 @@
 import { Vector3 as V, Ray, Sphere, MathUtils } from 'three';
-import { STEP, GRAVITY, SKY, mapFor } from './maps.js';
+import { STEP, GRAVITY, SKY, mapFor, BOT_SPEED } from './maps.js';
 export { STEP, GRAVITY } from './maps.js';
 
 export const EYE = 1.57,
+  LASER_RANGE = 240,
   MAX_HEALTH = 100,
   LIMIT = 15,
   RELOAD = 0.44;
@@ -65,17 +66,19 @@ export function move(body, wish, jump, dt, event) {
   // Limit acceleration along the desired heading. Air strafes preserve lateral momentum.
   const input = Math.min(1, wish.length());
   moveDir.copy(wish).normalize();
-  const wanted = (body.id === 0 ? 10.3 : 7.7) * input;
+  const wanted = (body.id === 0 ? 10.3 : BOT_SPEED) * input;
   const room = wanted - vel.dot(moveDir);
   if (room > 0)
     vel.addScaledVector(
       moveDir,
-      Math.min(room, wanted * dt * (body.ground ? 12 : body.padTime > 0 ? 0.36 : 1.65))
+      Math.min(room, wanted * dt * (body.ground ? 12 : body.padTime > 0 ? 0.14 : 1.65))
     );
   speed = Math.hypot(vel.x, vel.z);
-  if (speed > 20) {
-    vel.x *= 20 / speed;
-    vel.z *= 20 / speed;
+  // Long launch arcs may exceed normal strafe speed until touchdown.
+  const maxSpeed = body.padTime > 0 ? 34 : 20;
+  if (speed > maxSpeed) {
+    vel.x *= maxSpeed / speed;
+    vel.z *= maxSpeed / speed;
   }
   const previous = pos.y;
   vel.y -= GRAVITY * dt;
@@ -134,7 +137,7 @@ const hitZones = [
   { height: 0.5, radius: 0.4, head: false },
 ];
 function wallDistance(origin, dir, { obstacles, cylinders }) {
-  let near = 120;
+  let near = LASER_RANGE;
   ray.set(origin, dir);
   for (const box of obstacles)
     if (ray.intersectBox(box, contact)) near = Math.min(near, origin.distanceTo(contact));
@@ -215,13 +218,15 @@ export class Match {
     const { nodes } = this.map;
     if (index === undefined) {
       let best = -1;
+      const opponents = this.players.filter((b) => b !== p && !b.dead);
       for (let i = 0; i < nodes.length; i++) {
         const d = nodes[i].pos;
-        const safety =
-          Math.min(...this.players.filter((b) => b !== p && !b.dead).map((b) => b.pos.distanceTo(d)), 24) +
-          rand(0, 6);
-        if (safety > best) {
-          best = safety;
+        // Favor safe respawns within a few seconds of another player.
+        const distance = Math.min(...opponents.map((b) => b.pos.distanceTo(d)));
+        const nearby = p.id === 0 ? distance < 45 : this.me.pos.distanceTo(d) < 48;
+        const score = Math.min(distance, 24) + rand(0, 6) + (nearby ? 3.5 : 0);
+        if (score > best) {
+          best = score;
           index = i;
         }
       }
@@ -271,11 +276,23 @@ export class Match {
     if (target.health === 0) this.die(target, p, shot.critical);
   }
   chooseRoute(p) {
-    const routes = this.map.routes[p.node];
+    const { routes: graph, nodes, cost } = this.map;
+    const routes = graph[p.node];
+    p.routeTime = 0;
+    // Alternate pressure and patrols. Bots only take aim with line of sight.
+    if (!this.me.dead && p.pos.distanceTo(this.me.pos) > 30 && Math.random() < (p.target ? 0.46 : 0.83)) {
+      const goal = nodes.reduce(
+        (i, d, j) =>
+          d.pos.distanceToSquared(this.me.pos) < nodes[i].pos.distanceToSquared(this.me.pos) ? j : i,
+        0
+      );
+      const time = (r) => cost[p.node][r.to] + cost[r.to][goal];
+      p.next = routes.reduce((a, b) => (time(a) < time(b) ? a : b));
+      return;
+    }
     const onward = routes.filter((r) => r.to !== p.lastNode);
     const options = onward.length && Math.random() < 0.86 ? onward : routes;
     p.next = options[Math.floor(Math.random() * options.length)];
-    p.routeTime = 0;
   }
   bot(p, dt) {
     const { nodes } = this.map;

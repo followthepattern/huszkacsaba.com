@@ -4,8 +4,8 @@ Run `npm ci` and `npm run build` inside `games/voidstrike`. Open **index.html** 
 
 Select **Maps** on the main menu, choose an arena, then press **Play**. The browser remembers your choice. You can also open a link to select a map directly.
 
-- [Sky Circuit](https://playvoidstrike.vercel.app/?map=sky) has nine floating decks, four bridges and twelve jump pads. The arena is now 25% wider and deeper. The pads on the outer decks send you back to the central hub.
-- [Ember Keep](https://playvoidstrike.vercel.app/?map=keep) has a stone courtyard, covered passages and a high bridge. Avoid the four lava channels and ride the six jump pads to the upper galleries.
+- [Sky Circuit](https://playvoidstrike.vercel.app/?map=sky) spans 169 × 169 units with 25 floating decks, 16 bridges and 48 jump pads. Follow the numbered stations to the outer circuit or launch from a corner deck toward the hub.
+- [Ember Keep](https://playvoidstrike.vercel.app/?map=keep) spans 120 × 136 units. Cross the courtyards between the watchtowers or ride one of 18 jump pads up to the two gallery loops. Watch for 12 lava channels below.
 
 Race four local bots to 15 frags. Your score is blue and the top bot's score is orange. Your laser has infinite shots. Choose **Settings → Opponents → Practice targets** to play without return fire.
 

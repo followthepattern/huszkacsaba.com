@@ -54,7 +54,7 @@ function structure(level, map) {
   for (const floor of [true, false]) {
     const pieces = [];
     for (const { center, size, kind } of map.blocks) {
-      if ((kind !== 'wall') !== floor) continue;
+      if ((kind === 'floor' || kind === 'gallery') !== floor) continue;
       const geo = new T.BoxGeometry(...size.toArray()).translate(...center.toArray());
       const { normal, position, uv } = geo.attributes;
       for (let i = 0; i < position.count; i++) {
@@ -69,14 +69,14 @@ function structure(level, map) {
   }
   for (const { kind, center, size } of map.blocks) {
     if (kind !== 'gallery') continue;
-    const frame = group(level, center.x, 5.5, center.z);
-    const bridge = size.z === 5;
+    const frame = group(level, center.x, center.y + size.y / 2, center.z);
     const side = size.z > size.x;
     if (side) frame.rotation.y = Math.PI / 2;
     const w = side ? size.z : size.x,
       depth = side ? size.x : size.z;
     for (const sign of [-1, 1]) {
-      if (!bridge && sign === Math.sign(side ? center.x : center.z)) continue;
+      if (Math.abs((side ? center.x : center.z) + (sign * depth) / 2) === (side ? map.width : map.depth) / 2)
+        continue;
       const edge = (sign * depth) / 2;
       for (const [y, h, material, out] of [
         [-0.94, 0.36, iron, 0.12],
@@ -170,18 +170,45 @@ function windowGrille(root, x, y, z, w, h) {
   glow(root, flame, x, y, z + 0.45, w * 1.36, h * 1.1, 0.36);
 }
 
-function battlements(level) {
+function watchtower(level, { center, size }) {
+  const tower = group(level, center.x, 0, center.z);
+  const color = center.z < 0 ? flame : 0x42dcff;
+  for (const y of [0.5, 5.5, 13, 16.75]) {
+    box(tower, iron, 0, y, 0, size.x + 0.56, 0.61, size.z + 0.56);
+    box(tower, bronze, 0, y + 0.34, 0, size.x + 0.68, 0.14, size.z + 0.68);
+  }
+  for (let i = 0; i < 4; i++) {
+    const side = group(tower);
+    side.rotation.y = (i * Math.PI) / 2;
+    const z = (i % 2 ? size.x : size.z) / 2;
+    for (const x of [-1, 0, 1]) {
+      box(side, iron, x, 9.3, z, 0.72, 5.65, 0.3);
+      box(side, color, x, 9.3, z + 0.18, 0.23, 4.87, 0.14, true);
+      box(side, iron, x, 2.95, z, 0.66, 3.54, 0.26);
+      box(side, flame, x, 2.95, z + 0.14, 0.21, 2.98, 0.14, true);
+    }
+    box(side, basalt, 0, 14.95, z, 1.53, 1.53, 0.39).rotation.z = Math.PI / 4;
+    box(side, color, 0, 14.95, z + 0.22, 0.78, 0.78, 0.12, true).rotation.z = Math.PI / 4;
+  }
+  tube(tower, iron, 0, 21, 0, 0.1, 8, 4, 4.4).rotation.y = Math.PI / 4;
+  tube(tower, bronze, 0, 24.5, 0, 0.19, 2, 4, 0.72).rotation.y = Math.PI / 4;
+  tube(tower, color, 0, 25.9, 0, 0.036, 0.98, 4, 0.34, true);
+  glow(tower, color, 0, 25.9, 0, 3.6, 3.6, 0.72);
+}
+
+function battlements(level, map) {
+  for (const b of map.blocks) if (b.kind === 'tower') watchtower(level, b);
   for (let k = 0; k < 4; k++) {
     const side = group(level);
     side.rotation.y = k * Math.PI * 0.5;
-    const w = k % 2 ? 60 : 52,
-      z = k % 2 ? -26 : -30;
+    const w = k % 2 ? map.depth : map.width,
+      z = -(k % 2 ? map.width : map.depth) / 2;
     for (const y of [0.26, 4.35, 5.62, 13.25, 15.92]) {
       box(side, iron, 0, y, z, w, 0.53, 0.55);
       box(side, bronze, 0, y + 0.18, z, w, 0.09, 0.63);
     }
-    for (let i = -3; i <= 3; i++) {
-      const x = i * (w / 7);
+    for (let i = -6; i <= 6; i++) {
+      const x = i * (w / 13);
       if (i !== 0 || k % 2) {
         windowGrille(side, x, 9.75, z, 2.18, 5.13);
         arch(side, x, 12.35, z, 2.9, 1.45, 0.63);
@@ -195,32 +222,32 @@ function battlements(level) {
       }
       if (i % 2 !== 0) banner(side, x + 1.95, 13, z + 0.58, 5.7);
     }
-    for (let i = 0; i < 28; i++) box(side, basalt, ((i - 13.5) * w) / 28, 16.56, z - 0.8, 1.12, 1.4, 2.2);
+    for (let i = 0; i < 52; i++) box(side, basalt, ((i - 25.5) * w) / 52, 16.56, z - 0.8, 1.5, 1.4, 2.2);
   }
   for (const s of [-1, 1]) {
-    const flank = group(level, s * 17, 0, 0);
-    flank.rotation.y = (-s * Math.PI) / 2;
-    for (const [x, w] of [
-      [-12.5, 13],
-      [0, 12],
-      [12.5, 13],
-    ]) {
-      arch(flank, x, 10.05, 0, w, 4.35, 1.32);
+    for (const [x, columns] of map.arcades) {
+      const flank = group(level, s * x, 0, 0);
+      flank.rotation.y = (-s * Math.PI) / 2;
+      for (let i = 1; i < columns.length; i++) {
+        const left = columns[i - 1],
+          right = columns[i];
+        arch(flank, (right + left) / 2, 10.05, 0, right - left, 4.35, 1.32);
+      }
+      for (const z of columns) if (Math.abs(z) > 15) banner(flank, z, 13.35, 1.62, 6.2);
     }
-    for (const z of [-19, 19]) banner(flank, z, 13.35, 1.48, 6.2);
-    const gate = group(level, 0, 0, s * 21);
+    const gate = group(level, 0, 0, s * 27);
     gate.rotation.y = s > 0 ? Math.PI : 0;
-    arch(gate, 0, 10.2, 0, 12.8, 4.85, 1.5);
-    for (const x of [-6.4, 6.4]) banner(gate, x, 13.25, 1.38, 6.1);
+    arch(gate, 0, 10.2, 0, 17, 4.85, 1.5);
+    for (const x of [-8.5, 8.5]) banner(gate, x, 13.25, 1.54, 6.1);
   }
 }
 
 function furnaceSky(scene) {
   scene.background = new T.Color(0x7d3443);
-  scene.fog = new T.FogExp2(0x8e4751, 0.0105);
+  scene.fog = new T.FogExp2(0x8e4751, 0.0048);
   const sky = mesh(
     scene,
-    new T.SphereGeometry(160, 48, 32),
+    new T.SphereGeometry(290, 48, 32),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
@@ -240,6 +267,8 @@ function furnaceSky(scene) {
       vec3 dusk=mix(vec3(1.,.165,.038),vec3(.08,.013,.072),smoothstep(.0,.85,d.y));
       vec3 col=mix(dusk,vec3(.025,.008,.038),smoothstep(.27,.79,n));
       col+=vec3(.78,.21,.035)*smoothstep(.57,.85,1.-n);
+      vec3 haze=mix(vec3(.048,.014,.032),vec3(.62,.094,.02),smoothstep(-.43,.04,d.y));
+      col=mix(haze,col,smoothstep(-.105,.075,d.y));
       float r=distance(d,normalize(vec3(.29,.50,-1.)));
       col+=vec3(1.,.33,.06)*.037/max(.015,abs(r-.098));
       col=mix(vec3(.015,.006,.02),col,smoothstep(.092,.099,r));
@@ -252,9 +281,9 @@ function furnaceSky(scene) {
   const skyline = group(scene);
   for (let i = 0; i < 65; i++) {
     const a = (tau * i) / 65,
-      r = 45 + ((i * 19) % 29);
+      r = 98 + ((i * 19) % 36);
     const tower = group(skyline, r * Math.cos(a), 0, r * Math.sin(a));
-    const h = 12 + Math.sin(i * 17) * 5 + ((i * 37) % 18);
+    const h = 24 + Math.sin(i * 17) * 7 + ((i * 37) % 22);
     box(tower, 0x231727, 0, h / 2, 0, 6, h, 6);
     box(tower, iron, 0, h, 0, 7, 1, 7);
     tube(tower, 0x221829, 0, h + 4, 0, 0.06, 8, 4, 4.7);
@@ -268,7 +297,7 @@ function furnaceSky(scene) {
   return sky;
 }
 
-function lava(scene, level) {
+function lava(scene, level, { width, depth, pits }) {
   const mat = new T.ShaderMaterial({
     uniforms: { time: { value: 0 } },
     vertexShader: `varying vec3 v;
@@ -286,26 +315,26 @@ function lava(scene, level) {
       #include <colorspace_fragment>
     }`,
   });
-  mesh(scene, new T.PlaneGeometry(52, 60), mat, 0, -1.53, 0).rotation.x = -Math.PI / 2;
-  for (const s of [-1, 1])
-    for (const z of [-8.75, 8.75]) {
-      for (const x of [9, 13]) {
-        box(level, iron, s * x, -0.23, z, 0.34, 0.5, 10.5);
-        box(level, flame, s * x, 0.016, z, 0.092, 0.03, 10.5, true);
-        box(level, bronze, s * x, -0.35, z, 0.38, 0.16, 10.5);
-      }
-      for (const sign of [-1, 1]) {
-        box(level, iron, s * 11, -0.18, z + sign * 5.25, 4, 0.4, 0.32);
-        box(level, flame, s * 11, 0.028, z + sign * 5.25, 4, 0.026, 0.097, true);
-      }
-      for (let j = -1; j <= 1; j++) glow(level, 0xff4814, s * 11, -0.93, z + j * 3, 6, 3, 0.75);
-    }
+  mesh(scene, new T.PlaneGeometry(width, depth), mat, 0, -1.53, 0).rotation.x = -Math.PI / 2;
   const geo = new T.BufferGeometry();
   const points = [];
-  for (let i = 0; i < 170; i++) {
-    const x = (i % 2 ? 1 : -1) * (9.3 + Math.random() * 3.4),
-      z = (i % 4 < 2 ? 1 : -1) * (4 + Math.random() * 9.7);
-    points.push(x, Math.random() * 4 - 1.3, z);
+  for (const { x, z, w, d } of pits) {
+    for (const sign of [-1, 1]) {
+      const edge = x + (sign * w) / 2;
+      box(level, iron, edge, -0.23, z, 0.34, 0.5, d);
+      box(level, flame, edge, 0.016, z, 0.092, 0.03, d, true);
+      box(level, bronze, edge, -0.35, z, 0.38, 0.16, d);
+      box(level, iron, x, -0.18, z + (sign * d) / 2, w, 0.4, 0.32);
+      box(level, flame, x, 0.028, z + (sign * d) / 2, w, 0.026, 0.097, true);
+    }
+    for (let j = -1; j <= 1; j++) glow(level, 0xff4814, x, -0.93, z + (j * d) / 3, w * 1.5, 4, 0.75);
+    for (let i = 0; i < 42; i++) {
+      points.push(
+        x + (Math.random() - 0.5) * (w - 0.6),
+        Math.random() * 4 - 1.3,
+        z + (Math.random() - 0.5) * (d - 0.7)
+      );
+    }
   }
   const pos = new T.Float32BufferAttribute(points, 3);
   geo.setAttribute('position', pos);
@@ -330,7 +359,7 @@ function lava(scene, level) {
   };
 }
 
-function seal(level, scene) {
+function seal(level, scene, depth) {
   // The same inlaid sun motif appears on the floor and the northern gate.
   for (const [r, w, col] of [
     [5.28, 0.43, iron],
@@ -364,7 +393,7 @@ function seal(level, scene) {
 
   const wheels = [];
   for (const s of [-1, 1]) {
-    const gate = group(scene, 0, 10.1, s * 29.45);
+    const gate = group(scene, 0, 10.1, s * (depth / 2 - 0.55));
     gate.rotation.y = s > 0 ? Math.PI : 0;
     const accent = s > 0 ? 0x4af2ff : 0xff6515;
     const crest = group(gate);
@@ -420,9 +449,9 @@ export function keep(scene, level, map) {
   rim.intensity = 0.93;
   structure(level, map);
   map.pillars.forEach((p) => column(level, p));
-  battlements(level);
-  const burn = lava(scene, level),
-    turn = seal(level, scene);
+  battlements(level, map);
+  const burn = lava(scene, level, map),
+    turn = seal(level, scene, map.depth);
   return (t, camera) => {
     sky.position.copy(camera.position);
     turn(t);

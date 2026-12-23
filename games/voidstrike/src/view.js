@@ -2,8 +2,8 @@ import * as T from 'three';
 import { arena } from './arena.js';
 import { enemy, laser } from './models.js';
 import { glow, mesh, group, cyan, orange, up } from './mesh.js';
-import { clamp, eye, trace, forward, RELOAD, EYE } from './sim.js';
-import { mapFor, KEEP } from './maps.js';
+import { clamp, eye, trace, forward, RELOAD, EYE, LASER_RANGE } from './sim.js';
+import { mapFor } from './maps.js';
 
 const V = T.Vector3;
 function fx(scene) {
@@ -72,7 +72,7 @@ function fx(scene) {
     b.bloom.material.color.set(color);
     b.hit.position.copy(end).addScaledVector(dir, -0.08);
     b.hit.material.color.set(color);
-    if (len < 115) burst(end, 14, color);
+    if (len < LASER_RANGE - 3) burst(end, 14, color);
   }
   function finish(p, point, color, critical) {
     const effect = impacts[p.id - 1];
@@ -155,7 +155,7 @@ export class View {
     renderer.shadowMap.needsUpdate = true;
     this.levels = new Map();
     this.actors = new T.Group();
-    this.camera = new T.PerspectiveCamera(70, 1, 0.05, 280);
+    this.camera = new T.PerspectiveCamera(70, 1, 0.05, 360);
     this.loadMap(mapFor(settings.map));
     this.gun = laser();
     this.models = Array.from({ length: 4 }, (_, i) => enemy(this.actors, i));
@@ -271,12 +271,7 @@ export class View {
     if (intro > 0) {
       const k = intro * intro * (3 - 2 * intro);
       camera.position.addScaledVector(match.map.intro, k);
-      camera.rotation.set(
-        (match.map === KEEP ? -0.56 : -0.41) * k,
-        -0.413 * k,
-        -0.065 * Math.sin(Math.PI * k),
-        'YXZ'
-      );
+      camera.rotation.set(match.map.pitch * k, -0.413 * k, -0.065 * Math.sin(Math.PI * k), 'YXZ');
     }
     if (p.dead) {
       this.deathAge += dt;

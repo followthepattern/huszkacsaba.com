@@ -353,7 +353,7 @@ export function enemy(scene, index) {
       marker.position.y += 2.16;
       if (camera) {
         marker.quaternion.copy(camera.quaternion);
-        const size = clamp(camera.position.distanceTo(marker.position) * 0.071, 0.63, 2.1);
+        const size = clamp(camera.position.distanceTo(marker.position) * 0.071, 0.63, 5.2);
         marker.scale.setScalar(size);
         marker.position.y += 0.092 * (size - 1);
       }

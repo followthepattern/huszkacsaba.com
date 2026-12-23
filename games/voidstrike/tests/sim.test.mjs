@@ -1,13 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 as V } from 'three';
-import { Match, STEP, move, trace, forward, eye, floorAt, LIMIT } from '../src/sim.js';
+import { Match, STEP, move, trace, forward, eye, floorAt, LIMIT, LASER_RANGE } from '../src/sim.js';
 import { SKY, KEEP } from '../src/maps.js';
 const { decks, pads } = SKY;
 const idle = { x: 0, y: 0, jump: false, fire: false };
 const noop = () => {};
 const match = () => new Match(noop, { skill: 0 });
 const keepMatch = () => new Match(noop, { skill: 0, map: 'keep' });
+test('both maps have connected routes across their expanded footprint', () => {
+  assert.equal(SKY.decks.length, 25);
+  assert.equal(SKY.bridges.length, 16);
+  assert.equal(SKY.pads.length, 48);
+  assert.equal(KEEP.pits.length, 12);
+  for (const map of [SKY, KEEP]) {
+    for (const axis of ['x', 'z']) {
+      const positions = map.nodes.map((n) => n.pos[axis]);
+      assert.ok(Math.max(...positions) - Math.min(...positions) > 100);
+    }
+    for (const row of map.cost) assert.ok(row.every(Number.isFinite));
+    const m = new Match(noop, { skill: 0, map: map.id });
+    const p = m.players[1];
+    for (const [from, exits] of map.routes.entries()) {
+      for (const route of exits) {
+        if (route.dir) continue;
+        m.spawn(p, from);
+        const wish = route.pos.clone().sub(p.pos).setY(0).normalize();
+        for (let n = 0; n < 6 / STEP && p.pos.distanceTo(route.pos) > 0.5; n++) {
+          move(p, wish, false, STEP, noop);
+          if (p.pos.y < map.fall) break;
+        }
+        assert.ok(
+          p.ground && p.pos.distanceTo(route.pos) <= 0.5,
+          map.name + ' route ' + from + ' to ' + route.to
+        );
+      }
+    }
+  }
+});
+test('lasers can reach an opponent across the outer stations and far galleries', () => {
+  for (const m of [match(), keepMatch()]) {
+    const p = m.me,
+      bot = m.players[1];
+    const distance = m.map === SKY ? 72 : 62;
+    p.pos.set(0, 0, distance);
+    bot.pos.set(0, 0, -distance);
+    const hit = trace(eye(p), forward(0), [p, bot], p);
+    assert.ok(hit.target === bot && hit.critical && hit.distance > 120);
+  }
+});
+test('off-center launches on the outer circuit tolerate held strafe input', () => {
+  for (const pad of SKY.pads) {
+    const p = match().me;
+    const wish = new V(-pad.dir.z, 0, pad.dir.x);
+    p.pos.copy(pad.pos).addScaledVector(wish, 1.5);
+    move(p, wish, false, STEP, noop);
+    assert.ok(p.padTime);
+    for (let n = 0; n < 250 && !p.ground; n++) move(p, wish, false, STEP, noop);
+    const deck = decks[pad.to];
+    assert.ok(p.ground && p.pos.y === deck.pos.y && p.pos.distanceTo(deck.pos) < deck.r);
+  }
+});
 test('all spawn and route points have a floor, exits, and room to stand', () => {
   for (const map of [SKY, KEEP]) {
     const m = new Match(noop, { skill: 0, map: map.id });
@@ -20,8 +73,8 @@ test('all spawn and route points have a floor, exits, and room to stand', () => 
     }
   }
 });
-test('all six Ember Keep pads reach their galleries from rest and on the run', () => {
-  assert.equal(KEEP.pads.length, 6);
+test('all Ember Keep pads reach their galleries from rest and on the run', () => {
+  assert.equal(KEEP.pads.length, 18);
   for (const pad of KEEP.pads) {
     for (const running of [false, true]) {
       const p = keepMatch().me;
@@ -56,7 +109,7 @@ test('Ember Keep bridge provides cover overhead and an open path underneath', ()
   bot.pos.set(0, 0, -14);
   assert.equal(trace(eye(p), forward(0), m.players, p).target, bot);
   p.pos.set(0, 0, 0);
-  assert.equal(trace(eye(p), new V(0, 1, 0), [], p).distance, 120);
+  assert.equal(trace(eye(p), new V(0, 1, 0), [], p).distance, LASER_RANGE);
 });
 test('striking the underside of a bridge stops the ascent without pushing the player sideways', () => {
   const p = keepMatch().me;
@@ -73,9 +126,9 @@ test('striking the underside of a bridge stops the ascent without pushing the pl
 test('the fortress walls stop movement and lava triggers a safe respawn', () => {
   const m = keepMatch(),
     p = m.me;
-  p.pos.set(24, 0, 0);
+  p.pos.set(KEEP.width / 2 - 2, 0, 0);
   for (let i = 0; i < 120; i++) m.step({ ...idle, x: 1 });
-  assert.ok(p.pos.x > 25 && p.pos.x < 26);
+  assert.ok(p.pos.x > KEEP.width / 2 - 1 && p.pos.x < KEEP.width / 2);
   p.pos.set(11, 0, 8);
   p.vel.set(0, 0, 0);
   for (let i = 0; i < 260; i++) m.step(idle);
@@ -111,7 +164,7 @@ test('bots can turn onto every bridge after a diagonal launch to the hub', () =>
       // Take the next route immediately, with all the landing momentum.
       bot.next = { pos: decks[exit].pos };
       bot.hop = 0;
-      for (let i = 0; i < 4 / STEP && bot.node !== exit; i++) {
+      for (let i = 0; i < 6 / STEP && bot.node !== exit; i++) {
         m.step(idle);
         assert.ok(bot.pos.y >= 0, 'fell on route ' + pad.from + ' via hub to ' + exit);
       }
